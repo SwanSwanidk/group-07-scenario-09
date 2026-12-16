@@ -1,0 +1,14 @@
+# Run only with a unique synthetic ID and simulated devices.
+services:
+  gateway:
+    environment:
+      PUBLIC_MQTT_HOST: test.mosquitto.org
+      PUBLIC_MQTT_RUN_ID: ${IOT_RUN_ID:?Set a unique synthetic IOT_RUN_ID}
+  ingestion:
+    environment:
+      MQTT_HOST: test.mosquitto.org
+      PUBLIC_MQTT_RUN_ID: ${IOT_RUN_ID:?Set a unique synthetic IOT_RUN_ID}
+  backend:
+    environment:
+      PUBLIC_MQTT_HOST: test.mosquitto.org
+      PUBLIC_MQTT_RUN_ID: ${IOT_RUN_ID:?Set a unique synthetic IOT_RUN_ID}

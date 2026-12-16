@@ -1,0 +1,61 @@
+{
+  "architecture": "Gateway carries device events to ingestion, PostgreSQL and the dashboard.",
+  "requirements": [
+    {
+      "id": "US-01",
+      "implementation": "Synthetic shape example. Replace with actual implementation.",
+      "evidence_refs": [
+        "SCENARIO.md"
+      ]
+    },
+    {
+      "id": "US-02",
+      "implementation": "Synthetic shape example. Replace with actual implementation.",
+      "evidence_refs": [
+        "SCENARIO.md"
+      ]
+    },
+    {
+      "id": "US-03",
+      "implementation": "Synthetic shape example. Replace with actual implementation.",
+      "evidence_refs": [
+        "SCENARIO.md"
+      ]
+    },
+    {
+      "id": "US-04",
+      "implementation": "Synthetic shape example. Replace with actual implementation.",
+      "evidence_refs": [
+        "SCENARIO.md"
+      ]
+    },
+    {
+      "id": "US-05",
+      "implementation": "Synthetic shape example. Replace with actual implementation.",
+      "evidence_refs": [
+        "SCENARIO.md"
+      ]
+    },
+    {
+      "id": "US-06",
+      "implementation": "Synthetic shape example. Replace with actual implementation.",
+      "evidence_refs": [
+        "SCENARIO.md"
+      ]
+    },
+    {
+      "id": "US-07",
+      "implementation": "Synthetic shape example. Replace with actual implementation.",
+      "evidence_refs": [
+        "SCENARIO.md"
+      ]
+    }
+  ],
+  "baseline_differences": "Lesson 11 registers home sensors and manual controls. Extend the pattern to tank levels, temperature, flow, pressure, transaction history and reported control state.",
+  "startup_refs": [
+    "README.md",
+    "compose.yaml"
+  ],
+  "responsible_data_handling": "Use synthetic tank and transaction IDs, reduce retained data and restrict remote control to authorised roles.",
+  "limitations": "This example does not report a completed prototype."
+}

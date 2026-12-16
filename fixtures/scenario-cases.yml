@@ -1,0 +1,1003 @@
+{
+  "device_behaviours": [
+    {
+      "id": "S09-B01",
+      "sensor_type": "tank level L",
+      "actuator_type": "inlet valve",
+      "condition": "level reaches 900 L",
+      "command": "close inlet",
+      "reported_state": "closed",
+      "simulated_effect": "tank level cannot increase",
+      "verification": "Inject S09-X01, issue authorised network command, observe reported state and effect for TANK-01."
+    },
+    {
+      "id": "S09-B02",
+      "sensor_type": "oil temperature deg C",
+      "actuator_type": "cooling system",
+      "condition": "temperature above 40 deg C",
+      "command": "cool",
+      "reported_state": "on",
+      "simulated_effect": "oil temperature falls by 2 deg C",
+      "verification": "Inject S09-X02, issue authorised network command, observe reported state and effect for TANK-01."
+    },
+    {
+      "id": "S09-B03",
+      "sensor_type": "flow rate L/min",
+      "actuator_type": "pump",
+      "condition": "flow below target 20 L/min",
+      "command": "increase pump speed",
+      "reported_state": "high",
+      "simulated_effect": "flow rises to 20 L/min",
+      "verification": "Inject S09-X03, issue authorised network command, observe reported state and effect for TANK-01."
+    },
+    {
+      "id": "S09-B04",
+      "sensor_type": "pressure kPa",
+      "actuator_type": "safety shut-off valve",
+      "condition": "pressure exceeds 300 kPa",
+      "command": "close safety valve",
+      "reported_state": "closed",
+      "simulated_effect": "transfer flow becomes 0 L/min",
+      "verification": "Inject S09-X04, issue authorised network command, observe reported state and effect for TANK-01."
+    }
+  ],
+  "workflow_rules": [
+    {
+      "id": "S09-G01",
+      "description": "receipt registration",
+      "inputs": [
+        "delivery transaction ID and volume L"
+      ],
+      "output": "receipt recorded",
+      "verification": "Run S09-C05; inspect SQL and browser status."
+    },
+    {
+      "id": "S09-G02",
+      "description": "storage balance",
+      "inputs": [
+        "opening plus receipt minus dispatch"
+      ],
+      "output": "balance in L",
+      "verification": "Run S09-C06; inspect SQL and browser status."
+    },
+    {
+      "id": "S09-G03",
+      "description": "dispatch registration",
+      "inputs": [
+        "authorised dispatch transaction"
+      ],
+      "output": "dispatch recorded",
+      "verification": "Run S09-C07; inspect SQL and browser status."
+    },
+    {
+      "id": "S09-G04",
+      "description": "discrepancy alert",
+      "inputs": [
+        "registered and metered volume differ by more than 5 L"
+      ],
+      "output": "alert",
+      "verification": "Run S09-C08; inspect SQL and browser status."
+    },
+    {
+      "id": "S09-G05",
+      "description": "safety interlock",
+      "inputs": [
+        "pressure above 300 kPa or level at least 900 L"
+      ],
+      "output": "safe valves closed",
+      "verification": "Run S09-C09; inspect SQL and browser status."
+    }
+  ],
+  "public_cases": [
+    {
+      "id": "S09-C01",
+      "requirement_ids": [
+        "S09-R01"
+      ],
+      "given": "Synthetic TANK-01 reading satisfies level reaches 900 L.",
+      "when": "Inject S09-X01 and issue close inlet through authorised network control.",
+      "then": "inlet valve reports closed; tank level cannot increase.",
+      "fixture_ids": [
+        "S09-X01"
+      ],
+      "check_ids": [
+        "F01",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S09-C02",
+      "requirement_ids": [
+        "S09-R02"
+      ],
+      "given": "Synthetic TANK-01 reading satisfies temperature above 40 deg C.",
+      "when": "Inject S09-X02 and issue cool through authorised network control.",
+      "then": "cooling system reports on; oil temperature falls by 2 deg C.",
+      "fixture_ids": [
+        "S09-X02"
+      ],
+      "check_ids": [
+        "F02",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S09-C03",
+      "requirement_ids": [
+        "S09-R03"
+      ],
+      "given": "Synthetic TANK-01 reading satisfies flow below target 20 L/min.",
+      "when": "Inject S09-X03 and issue increase pump speed through authorised network control.",
+      "then": "pump reports high; flow rises to 20 L/min.",
+      "fixture_ids": [
+        "S09-X03"
+      ],
+      "check_ids": [
+        "F03",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S09-C04",
+      "requirement_ids": [
+        "S09-R04"
+      ],
+      "given": "Synthetic TANK-01 reading satisfies pressure exceeds 300 kPa.",
+      "when": "Inject S09-X04 and issue close safety valve through authorised network control.",
+      "then": "safety shut-off valve reports closed; transfer flow becomes 0 L/min.",
+      "fixture_ids": [
+        "S09-X04"
+      ],
+      "check_ids": [
+        "F04",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S09-C05",
+      "requirement_ids": [
+        "S09-R05"
+      ],
+      "given": "Fixed synthetic fields: {\"kind\": \"receipt\", \"transaction_id\": \"TX-RECEIPT-01\", \"volume_l\": 100}.",
+      "when": "Inject the fixture and inspect raw, SQL, browser and reported state; reset and test the adjacent boundary described by the rule.",
+      "then": "TX-RECEIPT-01 records receipt 100 L; SQL/browser agree on source event ID and status.",
+      "fixture_ids": [
+        "S09-X05"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S09-C06",
+      "requirement_ids": [
+        "S09-R06"
+      ],
+      "given": "Fixed synthetic fields: {\"dispatch_l\": 50, \"opening_l\": 500, \"receipt_l\": 100}.",
+      "when": "Inject the fixture and inspect raw, SQL, browser and reported state; reset and test the adjacent boundary described by the rule.",
+      "then": "balance 550 L = 500 + 100 - 50 L; SQL/browser agree on source event ID and status.",
+      "fixture_ids": [
+        "S09-X06"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S09-C07",
+      "requirement_ids": [
+        "S09-R07"
+      ],
+      "given": "Fixed synthetic fields: {\"kind\": \"dispatch\", \"role\": \"operator\", \"transaction_id\": \"TX-DISPATCH-01\", \"volume_l\": 50}.",
+      "when": "Inject the fixture and inspect raw, SQL, browser and reported state; reset and test the adjacent boundary described by the rule.",
+      "then": "TX-DISPATCH-01 records authorised dispatch 50 L; SQL/browser agree on source event ID and status.",
+      "fixture_ids": [
+        "S09-X07"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S09-C08",
+      "requirement_ids": [
+        "S09-R08"
+      ],
+      "given": "Fixed synthetic fields: {\"metered_volume_l\": 90, \"registered_volume_l\": 100, \"threshold_l\": 5, \"transaction_id\": \"TX-01\"}.",
+      "when": "Inject the fixture and inspect raw, SQL, browser and reported state; reset and test the adjacent boundary described by the rule.",
+      "then": "TX-01 discrepancy alert: 10 L > 5 L; SQL/browser agree on source event ID and status.",
+      "fixture_ids": [
+        "S09-X08"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S09-C09",
+      "requirement_ids": [
+        "S09-R09"
+      ],
+      "given": "Fixed synthetic fields: {\"pressure_kpa\": 310, \"tank_level_l\": 900}.",
+      "when": "Inject the fixture and inspect raw, SQL, browser and reported state; reset and test the adjacent boundary described by the rule.",
+      "then": "inlet and safety valves closed; flow 0 L/min; SQL/browser agree on source event ID and status.",
+      "fixture_ids": [
+        "S09-X09"
+      ],
+      "check_ids": [
+        "F11",
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "S09-C20",
+      "requirement_ids": [
+        "S09-R20"
+      ],
+      "given": "TANK-01 tank_level is 900 L with scoped synthetic event ID.",
+      "when": "Publish fixed event; inspect independent MQTT observation, raw row, SQL row and phone view.",
+      "then": "One raw and one SQL row for s09-trace-01: tank_level = 900 L, inlet_closed = true; phone browser shows identical source event ID, value, unit and status.",
+      "fixture_ids": [
+        "S09-X20"
+      ],
+      "check_ids": [
+        "E14",
+        "E15",
+        "E17",
+        "E18",
+        "E19",
+        "E20",
+        "E21",
+        "E22",
+        "E23",
+        "F14"
+      ]
+    },
+    {
+      "id": "S09-C21",
+      "requirement_ids": [
+        "S09-R21"
+      ],
+      "given": "Required numeric value is missing.",
+      "when": "Inject malformed JSON value through simulator.",
+      "then": "Rejected; no raw row and no SQL row for event ID.",
+      "fixture_ids": [
+        "S09-X21"
+      ],
+      "check_ids": [
+        "F07",
+        "F08",
+        "F09"
+      ]
+    },
+    {
+      "id": "S09-C22",
+      "requirement_ids": [
+        "S09-R22"
+      ],
+      "given": "Authorised operator and synthetic device.",
+      "when": "Send network command and observe state topic and updated process value.",
+      "then": "Command accepted, actuator report matches and simulated condition changes.",
+      "fixture_ids": [
+        "S09-X22"
+      ],
+      "check_ids": [
+        "E24",
+        "F15",
+        "F17",
+        "F18"
+      ]
+    },
+    {
+      "id": "S09-C23",
+      "requirement_ids": [
+        "S09-R23"
+      ],
+      "given": "Clean synthetic run with known event-ID lookup.",
+      "when": "Publish same event ID twice",
+      "then": "Exactly one raw and one SQL record; duplicate recorded without duplicate effect.",
+      "fixture_ids": [
+        "S09-X23"
+      ],
+      "check_ids": [
+        "F19",
+        "F23",
+        "F25"
+      ]
+    },
+    {
+      "id": "S09-C24",
+      "requirement_ids": [
+        "S09-R24"
+      ],
+      "given": "Clean run; failed and fresh event IDs absent from raw and SQL.",
+      "when": "Inject one SQL write failure for failed ID, restore writes, query failed ID, then publish fresh post-restore ID.",
+      "then": "Failed ID: raw present, SQL absent (missed unless explicit documented replay is run). Fresh ID: one raw and one SQL row. Evidence states whether failed ID was missed or recovered; no implicit retry claim.",
+      "fixture_ids": [
+        "S09-X24"
+      ],
+      "check_ids": [
+        "F20",
+        "F23",
+        "F25"
+      ]
+    },
+    {
+      "id": "S09-C25",
+      "requirement_ids": [
+        "S09-R25"
+      ],
+      "given": "Clean synthetic run with known event-ID lookup.",
+      "when": "Publish invalid numeric field",
+      "then": "Rejected with reason; neither raw nor SQL row created.",
+      "fixture_ids": [
+        "S09-X25"
+      ],
+      "check_ids": [
+        "F21",
+        "F23",
+        "F25"
+      ]
+    },
+    {
+      "id": "S09-C26",
+      "requirement_ids": [
+        "S09-R26"
+      ],
+      "given": "Clean synthetic run with known event-ID lookup.",
+      "when": "Stop SQL read or inject read failure",
+      "then": "API returns safe HTTP 503 without internal details; after restart, same event is readable.",
+      "fixture_ids": [
+        "S09-X26"
+      ],
+      "check_ids": [
+        "F22",
+        "F23",
+        "F25"
+      ]
+    },
+    {
+      "id": "S09-C30",
+      "requirement_ids": [
+        "S09-R30"
+      ],
+      "given": "Fixed synthetic task: TANK-01 registered dispatch TX-01 is 100 L but metered dispatch is 90 L; threshold 5 L. Correct answer: TX-01 has a 10 L discrepancy alert.",
+      "when": "Present the identical task to the same role; time manual baseline and implemented prototype from task presentation to correct answer with the same stopwatch procedure.",
+      "then": "Record two observed elapsed times in s and their prototype-minus-baseline difference in s; answer is correct in both runs. Before execution, elapsed times and difference are null; annual net/payback remain null without sourced frequency/cost data.",
+      "fixture_ids": [
+        "S09-X30",
+        "S09-X31"
+      ],
+      "check_ids": [
+        "Q13",
+        "Q14",
+        "Q15",
+        "Q16",
+        "Q17",
+        "Q18",
+        "Q19",
+        "Q20"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "S09-X01",
+      "kind": "valid_telemetry",
+      "event_id": "s09-event-01",
+      "payload": {
+        "event_id": "s09-event-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:00:00Z",
+        "sensor_type": "tank level L",
+        "value": 900,
+        "unit": "L",
+        "command": "close inlet",
+        "sensor_field": "tank_level"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 900,
+        "processed_unit": "L",
+        "reported_state": "closed",
+        "simulated_effect": "tank level cannot increase"
+      }
+    },
+    {
+      "id": "S09-X02",
+      "kind": "valid_telemetry",
+      "event_id": "s09-event-02",
+      "payload": {
+        "event_id": "s09-event-02",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:00:00Z",
+        "sensor_type": "oil temperature deg C",
+        "value": 42,
+        "unit": "deg C",
+        "command": "cool",
+        "sensor_field": "oil_temperature"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 42,
+        "processed_unit": "deg C",
+        "reported_state": "on",
+        "simulated_effect": "oil temperature falls by 2 deg C"
+      }
+    },
+    {
+      "id": "S09-X03",
+      "kind": "valid_telemetry",
+      "event_id": "s09-event-03",
+      "payload": {
+        "event_id": "s09-event-03",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:00:00Z",
+        "sensor_type": "flow rate L/min",
+        "value": 15,
+        "unit": "L/min",
+        "command": "increase pump speed",
+        "sensor_field": "flow_rate"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 15,
+        "processed_unit": "L/min",
+        "reported_state": "high",
+        "simulated_effect": "flow rises to 20 L/min"
+      }
+    },
+    {
+      "id": "S09-X04",
+      "kind": "valid_telemetry",
+      "event_id": "s09-event-04",
+      "payload": {
+        "event_id": "s09-event-04",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:00:00Z",
+        "sensor_type": "pressure kPa",
+        "value": 310,
+        "unit": "kPa",
+        "command": "close safety valve",
+        "sensor_field": "pressure"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 310,
+        "processed_unit": "kPa",
+        "reported_state": "closed",
+        "simulated_effect": "transfer flow becomes 0 L/min"
+      }
+    },
+    {
+      "id": "S09-X20",
+      "kind": "valid_telemetry",
+      "event_id": "s09-trace-01",
+      "payload": {
+        "event_id": "s09-trace-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:01:00Z",
+        "value": 900,
+        "unit": "L",
+        "sensor_field": "tank_level"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 900,
+        "processed_unit": "L",
+        "rule_status": "inlet_closed"
+      }
+    },
+    {
+      "id": "S09-X21",
+      "kind": "invalid_telemetry",
+      "event_id": "s09-bad-01",
+      "payload": {
+        "event_id": "s09-bad-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:02:00Z",
+        "value": "bad",
+        "unit": "L",
+        "sensor_field": "tank_level"
+      },
+      "expected": {
+        "status": "rejected",
+        "raw_present": false,
+        "sql_present": false
+      }
+    },
+    {
+      "id": "S09-X22",
+      "kind": "command",
+      "event_id": "s09-command-01",
+      "payload": {
+        "event_id": "s09-command-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "command": "close inlet",
+        "role": "operator"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": false,
+        "sql_present": false,
+        "reported_state": "closed",
+        "simulated_effect": "tank level cannot increase"
+      }
+    },
+    {
+      "id": "S09-X23",
+      "kind": "recovery",
+      "event_id": "s09-failure-01",
+      "payload": {
+        "event_id": "s09-failure-01",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:11:00Z",
+        "failure": "duplicate delivery",
+        "value": 900,
+        "unit": "L",
+        "sensor_field": "tank_level"
+      },
+      "expected": {
+        "status": "recovered",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 900,
+        "processed_unit": "L",
+        "http_status_during_outage": null,
+        "rule_status": "inlet_closed"
+      }
+    },
+    {
+      "id": "S09-X24",
+      "kind": "recovery",
+      "event_id": "s09-failure-02",
+      "payload": {
+        "event_id": "s09-failure-02",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:12:00Z",
+        "failure": "failed database write",
+        "value": 900,
+        "unit": "L",
+        "sensor_field": "tank_level",
+        "write_fault": "single_injected_sql_write_error",
+        "fresh_event_id": "s09-failure-02-fresh",
+        "fresh_timestamp": "2026-11-25T12:24:01Z"
+      },
+      "expected": {
+        "status": "missed_then_fresh_recovered",
+        "raw_present": true,
+        "sql_present": false,
+        "processed_value": 900,
+        "processed_unit": "L",
+        "http_status_during_outage": null,
+        "rule_status": "inlet_closed",
+        "fresh_raw_present": true,
+        "fresh_sql_present": true,
+        "failed_event_result": "missed unless explicit documented replay"
+      }
+    },
+    {
+      "id": "S09-X25",
+      "kind": "invalid_telemetry",
+      "event_id": "s09-failure-03",
+      "payload": {
+        "event_id": "s09-failure-03",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:13:00Z",
+        "failure": "invalid telemetry",
+        "value": 900,
+        "unit": "L",
+        "sensor_field": "tank_level"
+      },
+      "expected": {
+        "status": "rejected",
+        "raw_present": false,
+        "sql_present": false,
+        "processed_value": null,
+        "processed_unit": null,
+        "http_status_during_outage": null
+      }
+    },
+    {
+      "id": "S09-X26",
+      "kind": "recovery",
+      "event_id": "s09-failure-04",
+      "payload": {
+        "event_id": "s09-failure-04",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:14:00Z",
+        "failure": "database read outage",
+        "value": 900,
+        "unit": "L",
+        "sensor_field": "tank_level"
+      },
+      "expected": {
+        "status": "recovered",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": 900,
+        "processed_unit": "L",
+        "http_status_during_outage": 503,
+        "rule_status": "inlet_closed"
+      }
+    },
+    {
+      "id": "S09-X30",
+      "kind": "baseline",
+      "event_id": "s09-cost-30",
+      "payload": {
+        "event_id": "s09-cost-30",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "task": "operator seconds to reconcile a transfer discrepancy",
+        "elapsed_s": null,
+        "timestamp": "2026-11-25T12:30:00Z",
+        "task_fixture": "TANK-01 registered dispatch TX-01 is 100 L but metered dispatch is 90 L; threshold 5 L.",
+        "correct_answer": "TX-01 has a 10 L discrepancy alert.",
+        "timer_method": "same stopwatch from presentation to correct answer",
+        "run_mode": "baseline"
+      },
+      "expected": {
+        "status": "awaiting_observed_run",
+        "raw_present": false,
+        "sql_present": false,
+        "processed_value": null,
+        "processed_unit": "s",
+        "correct_answer": "TX-01 has a 10 L discrepancy alert."
+      }
+    },
+    {
+      "id": "S09-X31",
+      "kind": "prototype",
+      "event_id": "s09-cost-31",
+      "payload": {
+        "event_id": "s09-cost-31",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "task": "operator seconds to reconcile a transfer discrepancy",
+        "elapsed_s": null,
+        "timestamp": "2026-11-25T12:30:00Z",
+        "task_fixture": "TANK-01 registered dispatch TX-01 is 100 L but metered dispatch is 90 L; threshold 5 L.",
+        "correct_answer": "TX-01 has a 10 L discrepancy alert.",
+        "timer_method": "same stopwatch from presentation to correct answer",
+        "run_mode": "prototype"
+      },
+      "expected": {
+        "status": "awaiting_observed_run",
+        "raw_present": false,
+        "sql_present": false,
+        "processed_value": null,
+        "processed_unit": "s",
+        "correct_answer": "TX-01 has a 10 L discrepancy alert."
+      }
+    },
+    {
+      "id": "S09-X05",
+      "kind": "valid_telemetry",
+      "event_id": "s09-rule-05",
+      "payload": {
+        "event_id": "s09-rule-05",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:05:00Z",
+        "transaction_id": "TX-RECEIPT-01",
+        "kind": "receipt",
+        "volume_l": 100
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "TX-RECEIPT-01 records receipt 100 L",
+        "processed_unit": "status",
+        "reported_state": "TX-RECEIPT-01 records receipt 100 L"
+      }
+    },
+    {
+      "id": "S09-X06",
+      "kind": "valid_telemetry",
+      "event_id": "s09-rule-06",
+      "payload": {
+        "event_id": "s09-rule-06",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:06:00Z",
+        "opening_l": 500,
+        "receipt_l": 100,
+        "dispatch_l": 50
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "balance 550 L = 500 + 100 - 50 L",
+        "processed_unit": "status",
+        "reported_state": "balance 550 L = 500 + 100 - 50 L"
+      }
+    },
+    {
+      "id": "S09-X07",
+      "kind": "valid_telemetry",
+      "event_id": "s09-rule-07",
+      "payload": {
+        "event_id": "s09-rule-07",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:07:00Z",
+        "transaction_id": "TX-DISPATCH-01",
+        "kind": "dispatch",
+        "volume_l": 50,
+        "role": "operator"
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "TX-DISPATCH-01 records authorised dispatch 50 L",
+        "processed_unit": "status",
+        "reported_state": "TX-DISPATCH-01 records authorised dispatch 50 L"
+      }
+    },
+    {
+      "id": "S09-X08",
+      "kind": "valid_telemetry",
+      "event_id": "s09-rule-08",
+      "payload": {
+        "event_id": "s09-rule-08",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:08:00Z",
+        "transaction_id": "TX-01",
+        "registered_volume_l": 100,
+        "metered_volume_l": 90,
+        "threshold_l": 5
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "TX-01 discrepancy alert: 10 L > 5 L",
+        "processed_unit": "status",
+        "reported_state": "TX-01 discrepancy alert: 10 L > 5 L"
+      }
+    },
+    {
+      "id": "S09-X09",
+      "kind": "valid_telemetry",
+      "event_id": "s09-rule-09",
+      "payload": {
+        "event_id": "s09-rule-09",
+        "run_id": "synthetic-run-01",
+        "device_id": "TANK-01",
+        "timestamp": "2026-11-25T12:09:00Z",
+        "pressure_kpa": 310,
+        "tank_level_l": 900
+      },
+      "expected": {
+        "status": "accepted",
+        "raw_present": true,
+        "sql_present": true,
+        "processed_value": "inlet and safety valves closed; flow 0 L/min",
+        "processed_unit": "status",
+        "reported_state": "inlet and safety valves closed; flow 0 L/min"
+      }
+    }
+  ],
+  "failure_cases": [
+    {
+      "id": "F-01",
+      "requirement_ids": [
+        "S09-R23"
+      ],
+      "start_state": "Reset run and verify event ID absent from raw and SQL.",
+      "trigger": "Publish same event ID twice",
+      "expected": "Exactly one raw and one SQL record; duplicate recorded without duplicate effect.",
+      "evidence": "Capture independent MQTT observation, raw/SQL event-ID queries, service status, safe API response and post-recovery query.",
+      "reset": "Restore service/write path, clear only this synthetic run, restart from documented seed and rerun the same fixture.",
+      "fixture_ids": [
+        "S09-X23"
+      ]
+    },
+    {
+      "id": "F-02",
+      "requirement_ids": [
+        "S09-R24"
+      ],
+      "start_state": "Reset run and verify event ID absent from raw and SQL.",
+      "trigger": "Inject one documented SQL write failure for the fixed failed event ID; retain raw acceptance and record the write error.",
+      "expected": "Failed event remains in raw and has no SQL row immediately. Restore writes; inspect that same failed ID and classify it as missed unless the documented explicit retry/replay is invoked. Publish a fresh post-restore event ID; it has one raw row and one SQL row. No automatic replay is assumed.",
+      "evidence": "Record independent MQTT observation, raw and SQL queries for both failed and fresh IDs, injected write error, restore action and any explicit replay command.",
+      "reset": "Clear only the scoped synthetic run, restore database writes, verify both IDs absent, then run failed-write and fresh-event sequence again.",
+      "fixture_ids": [
+        "S09-X24"
+      ]
+    },
+    {
+      "id": "F-03",
+      "requirement_ids": [
+        "S09-R25"
+      ],
+      "start_state": "Reset run and verify event ID absent from raw and SQL.",
+      "trigger": "Publish invalid numeric field",
+      "expected": "Rejected with reason; neither raw nor SQL row created.",
+      "evidence": "Capture independent MQTT observation, raw/SQL event-ID queries, service status, safe API response and post-recovery query.",
+      "reset": "Restore service/write path, clear only this synthetic run, restart from documented seed and rerun the same fixture.",
+      "fixture_ids": [
+        "S09-X25"
+      ]
+    },
+    {
+      "id": "F-04",
+      "requirement_ids": [
+        "S09-R26"
+      ],
+      "start_state": "Reset run and verify event ID absent from raw and SQL.",
+      "trigger": "Stop SQL read or inject read failure",
+      "expected": "API returns safe HTTP 503 without internal details; after restart, same event is readable.",
+      "evidence": "Capture independent MQTT observation, raw/SQL event-ID queries, service status, safe API response and post-recovery query.",
+      "reset": "Restore service/write path, clear only this synthetic run, restart from documented seed and rerun the same fixture.",
+      "fixture_ids": [
+        "S09-X26"
+      ]
+    }
+  ],
+  "mqtt": {
+    "broker_host": "test.mosquitto.org",
+    "broker_port": 1883,
+    "namespace_pattern": "128-354/s09/{run_id}",
+    "telemetry_topic_pattern": "128-354/s09/{run_id}/telemetry/{device_id}",
+    "command_topic_pattern": "128-354/s09/{run_id}/command/{device_id}",
+    "state_topic_pattern": "128-354/s09/{run_id}/state/{device_id}",
+    "client_id_pattern": "s09-{run_id}-{role}",
+    "qos": 1,
+    "encoding": "JSON UTF-8",
+    "event_id_field": "event_id",
+    "observer_step": "Use a separate MQTT client subscribed to scoped telemetry, command and state topics; record event ID, topic, timestamp and payload."
+  },
+  "interfaces": {
+    "simulator_injection": "Document a CLI command or local HTTP POST accepting case ID plus JSON fixture; preserve event_id and device_id.",
+    "raw_inspection": "Document a read-only query by event_id returning accepted payload and timestamp or no row.",
+    "sql_inspection": "Document a read-only Docker SQL query by source event_id returning typed value, unit, status and timestamp.",
+    "dashboard_page": "Document browser page path and test a smartphone viewport at 390 px width.",
+    "dashboard_data": "Document JSON endpoint or browser data mapping by source event_id; compare with SQL.",
+    "command_transport": "Document authorised network MQTT command topic/payload with device_id, run_id and command.",
+    "state_transport": "Document MQTT reported state topic/payload with source command event_id and simulated effect.",
+    "reset": "Document CLI or local endpoint to reset only scoped synthetic run; restore services and seed."
+  },
+  "workstreams": [
+    {
+      "id": "W1",
+      "name": "Device and gateway",
+      "deliverable": "Reusable synthetic simulator and device/actuator feedback",
+      "integration_boundary": "Publish typed telemetry and accept scoped commands",
+      "verification_case_ids": [
+        "S09-C01",
+        "S09-C23"
+      ],
+      "primary_failure_id": "F-01",
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W2",
+      "name": "Ingestion and raw storage",
+      "deliverable": "External MQTT subscriber, validation and raw event store",
+      "integration_boundary": "Broker event ID into accepted raw row",
+      "verification_case_ids": [
+        "S09-C02",
+        "S09-C24"
+      ],
+      "primary_failure_id": "F-02",
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W3",
+      "name": "Processing and SQL",
+      "deliverable": "Deterministic rules and Docker-managed SQL result",
+      "integration_boundary": "Raw event ID into typed SQL row",
+      "verification_case_ids": [
+        "S09-C03",
+        "S09-C25"
+      ],
+      "primary_failure_id": "F-03",
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W4",
+      "name": "Dashboard and control",
+      "deliverable": "Phone-responsive Python dashboard, permissions and command/status",
+      "integration_boundary": "SQL result to browser and network command to reported effect",
+      "verification_case_ids": [
+        "S09-C04",
+        "S09-C26"
+      ],
+      "primary_failure_id": "F-04",
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W5",
+      "name": "Failure and recovery",
+      "deliverable": "Reproducible four-failure runbook and evidence",
+      "integration_boundary": "Orchestrate service boundaries and reset",
+      "verification_case_ids": [
+        "S09-C20",
+        "S09-C30"
+      ],
+      "primary_failure_id": null,
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    },
+    {
+      "id": "W6",
+      "name": "Reproducibility and cost",
+      "deliverable": "Clean-start docs, safe data and AI evidence, cost JSON",
+      "integration_boundary": "Two clean runs, comparison and ZIP",
+      "verification_case_ids": [
+        "S09-C20",
+        "S09-C30"
+      ],
+      "primary_failure_id": null,
+      "attribution": "Record issue/PR/commit, review and rerun evidence attributable to this member; explain own code in viva."
+    }
+  ],
+  "cost_comparison": {
+    "requirement_id": "S09-R30",
+    "feature": "operator seconds to reconcile a transfer discrepancy",
+    "user": "Authorised oil distribution operator",
+    "baseline_condition": "Fixed task: TANK-01 registered dispatch TX-01 is 100 L but metered dispatch is 90 L; threshold 5 L. Manual lookup with same presentation, operator and stopwatch method. Observe elapsed seconds in a student run.",
+    "prototype_condition": "Same fixed task: TANK-01 registered dispatch TX-01 is 100 L but metered dispatch is 90 L; threshold 5 L. Implemented prototype lookup with same presentation, operator and stopwatch method. Observe elapsed seconds in a student run.",
+    "metric": "operator seconds to reconcile a transfer discrepancy",
+    "unit": "s",
+    "expected_direction": "lower if demonstrated; report measured direction even if not lower",
+    "evidence_case_id": "S09-C30",
+    "candidate_costs": [
+      {
+        "name": "Local development effort",
+        "amount": null,
+        "unit": "hours",
+        "basis": "Record actual group time before costing; no value supplied in source.",
+        "input_type": "measured"
+      },
+      {
+        "name": "Optional hosting or hardware",
+        "amount": null,
+        "unit": "currency/year",
+        "basis": "Use a cited supplier quote only if deployed; free local prototype needs no paid account.",
+        "input_type": "estimated"
+      }
+    ],
+    "missing_input_rule": "Record observed baseline and prototype seconds only after both runs; until then keep elapsed, difference, annual net and payback null. Never infer annual savings from one task."
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "individual-reflections",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "student_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000,
+      "pattern": "^[0-9]{4,20}$"
+    },
+    "reflections": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "reflection": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "evidence_refs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          }
+        },
+        "required": [
+          "topic",
+          "reflection",
+          "evidence_refs"
+        ]
+      }
+    },
+    "ai_entry_ids": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 3000
+      }
+    },
+    "integrity_confirmation": {
+      "const": true
+    }
+  },
+  "required": [
+    "student_id",
+    "reflections",
+    "ai_entry_ids",
+    "integrity_confirmation"
+  ]
+}

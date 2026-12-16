@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "runtime",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "commit_sha": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000,
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "compose_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "blocked"
+          ]
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "output": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "command",
+        "status",
+        "exit_code",
+        "output"
+      ]
+    },
+    "compose_up": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "blocked"
+          ]
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "output": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "command",
+        "status",
+        "exit_code",
+        "output"
+      ]
+    },
+    "broker_mode": {
+      "enum": [
+        "local",
+        "external"
+      ]
+    },
+    "services": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ]
+      }
+    },
+    "probes": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "observed": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "blocked"
+            ]
+          }
+        },
+        "required": [
+          "target",
+          "observed",
+          "status"
+        ]
+      }
+    }
+  },
+  "required": [
+    "commit_sha",
+    "compose_config",
+    "compose_up",
+    "broker_mode",
+    "services",
+    "probes"
+  ]
+}

@@ -1,0 +1,133 @@
+name: lesson11
+
+x-common: &common
+  build: .
+  image: iot-lesson-11-simulator:local
+  restart: unless-stopped
+
+services:
+  gateway:
+    <<: *common
+    command: ["sh", "/app/gateway-entrypoint.sh"]
+    environment:
+      PRIVATE_MQTT_HOST: localhost
+      PRIVATE_MQTT_PORT: "1883"
+      PUBLIC_MQTT_HOST: public-broker
+      PUBLIC_MQTT_PORT: "1883"
+      BACKEND_API_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+      public-broker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-p", "1883", "-t", "healthcheck", "-m", "ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  public-broker:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes:
+      - ./public-mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "127.0.0.1:${LESSON11_MQTT_PORT:-11883}:1883"
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-p", "1883", "-t", "healthcheck", "-m", "ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  environment:
+    <<: *common
+    command: ["python", "-m", "environment.main"]
+    environment:
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: "8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/devices/t1/telemetry', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  sensors:
+    <<: *common
+    command: ["python", "-m", "sensors.main"]
+    environment:
+      MQTT_HOST: gateway
+      MQTT_PORT: "1883"
+      ENVIRONMENT_URL: http://environment:8081
+    depends_on:
+      gateway:
+        condition: service_healthy
+      environment:
+        condition: service_healthy
+  actuators:
+    <<: *common
+    command: ["python", "-m", "actuators.main"]
+    environment:
+      MQTT_HOST: gateway
+      MQTT_PORT: "1883"
+      BACKEND_API_URL: http://backend:8000
+      ENVIRONMENT_URL: http://environment:8081
+    depends_on:
+      gateway:
+        condition: service_healthy
+      environment:
+        condition: service_healthy
+  postgres:
+    image: postgres:18.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: telemetry
+      POSTGRES_PASSWORD: telemetry
+      POSTGRES_DB: telemetry
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telemetry -d telemetry"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  ingestion:
+    build: ./ingestion
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: public-broker
+      MQTT_PORT: "1883"
+      DATABASE_URL: postgresql://telemetry:telemetry@postgres:5432/telemetry
+    depends_on:
+      public-broker:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+  backend:
+    build:
+      context: .
+      dockerfile: backend-api/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://telemetry:telemetry@postgres:5432/telemetry
+      PUBLIC_MQTT_HOST: public-broker
+      PUBLIC_MQTT_PORT: "1883"
+    ports:
+      - "127.0.0.1:${LESSON11_API_PORT:-18000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      public-broker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  frontend:
+    build: ./frontend-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${LESSON11_WEB_PORT:-18080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  postgres_data:

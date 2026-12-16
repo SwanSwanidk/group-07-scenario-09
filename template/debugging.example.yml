@@ -1,0 +1,48 @@
+{
+  "cases": [
+    {
+      "id": "F-01",
+      "student_id": "00000001",
+      "trigger": "S09-X23: Publish same event ID twice",
+      "observed": "Example only",
+      "diagnosis": "Replace with diagnosis",
+      "rerun_outcome": "Example only",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml"
+      ]
+    },
+    {
+      "id": "F-02",
+      "student_id": "00000001",
+      "trigger": "S09-X24: Inject one documented SQL write failure for the fixed failed event ID; retain raw acceptance and record the write error.",
+      "observed": "Example only",
+      "diagnosis": "Replace with diagnosis",
+      "rerun_outcome": "Example only",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml"
+      ]
+    },
+    {
+      "id": "F-03",
+      "student_id": "00000001",
+      "trigger": "S09-X25: Publish invalid numeric field",
+      "observed": "Example only",
+      "diagnosis": "Replace with diagnosis",
+      "rerun_outcome": "Example only",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml"
+      ]
+    },
+    {
+      "id": "F-04",
+      "student_id": "00000001",
+      "trigger": "S09-X26: Stop SQL read or inject read failure",
+      "observed": "Example only",
+      "diagnosis": "Replace with diagnosis",
+      "rerun_outcome": "Example only",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml"
+      ]
+    }
+  ]
+}

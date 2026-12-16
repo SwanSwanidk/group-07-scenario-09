@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Telemetry | IoT</title><link rel="stylesheet" href="/assets/styles/main.css"></head><body>
+<header><a class="logo" href="/">IoT <span>Lab</span></a><form action="/traces.html" role="search"><label for="search">Search traces by device</label><input id="search" name="device_id" placeholder="Device ID"><button>Search</button></form></header>
+<div class="layout"><nav aria-label="Features"><a class="active" href="/">Telemetry</a><a href="#registration">Device registration</a><a href="#personal-access">Personal access</a><a href="/traces.html">Traces</a><a href="/api/doc">API documentation</a></nav><main><div class="heading"><div><p class="eyebrow">IoT demonstration</p><h1>Telemetry</h1><p>Explore recent readings from the simulated sensors.</p></div><form id="controls"><label for="window">Time range</label><select id="window"><option value="5">Last 5 minutes</option><option value="10">Last 10 minutes</option></select><button>Refresh</button></form></div>
+<section id="registration" aria-labelledby="registration-title">
+  <h2 id="registration-title">Device registration</h2>
+  <p>Choose a supported simulated device to save its registration. Registration lets the Gateway accept its readings or actuator status; it does not confirm a device connection.</p>
+  <form id="registration-form" class="registration-form">
+    <div><label for="registration-device">Supported device</label><select id="registration-device" name="device_id" required aria-describedby="registration-details" disabled><option value="">Loading devices…</option></select></div>
+    <button id="registration-submit" type="submit" disabled>Register device</button>
+  </form>
+  <p id="registration-details">Device details will appear here.</p>
+  <p id="registration-result" role="status" aria-live="polite"></p>
+  <p id="registration-error" role="alert"></p>
+  <p id="registration-gateway" role="status" aria-live="polite">Checking Gateway activation…</p>
+  <p id="registration-load-error" role="alert"></p>
+  <p id="registration-empty" class="notice" hidden>No devices are registered yet. The supported choices are available devices, not saved registrations. Register a sensor to admit new readings, or an actuator to enable its control once active. Earlier stored readings may still appear below.</p>
+  <div class="table-wrap"><table id="registration-table" hidden><caption>Saved device registrations</caption><thead><tr><th scope="col">Device</th><th scope="col">Kind / type</th><th scope="col">Room</th><th scope="col">Metric / capability</th><th scope="col">Registered</th><th scope="col">Gateway activation</th></tr></thead><tbody id="registration-rows"></tbody></table></div>
+</section>
+<section id="actuators" aria-labelledby="actuators-title">
+  <h2 id="actuators-title">Manual actuator control</h2>
+  <p>Register an actuator above, then wait for Gateway activation to use ON or OFF. A sent command is confirmed only when the actuator reports that it applied the requested state.</p>
+  <p id="actuator-empty" hidden>No actuators are registered. Choose an air conditioner or fan in the registration form.</p>
+  <p id="actuator-error" role="alert"></p>
+  <div class="table-wrap"><table id="actuator-table" hidden><caption>Registered actuators — refreshed every 2 seconds</caption><thead><tr><th scope="col">Device</th><th scope="col">Gateway activation</th><th scope="col">Observed state</th><th scope="col">Environment simulation</th><th scope="col">Latest command</th><th scope="col">Manual control</th></tr></thead><tbody id="actuator-rows"></tbody></table></div>
+</section>
+<section id="personal-access" aria-labelledby="personal-title" aria-busy="false">
+  <h2 id="personal-title">Personal and sensitive access exercise</h2>
+  <p class="notice">Fictional teaching data only. The selector sends fixed public demo credentials: anyone can impersonate these actors. The backend checks stored scope and grants on each request. Synthetic telemetry, traces, registration and control remain public in this local demo.</p>
+  <div class="personal-controls">
+    <div><label for="personal-actor">Demo actor</label><select id="personal-actor"><option value="a1">A1: P1 / H1, sensitive grant</option><option value="a2">A2: P1 / H1, no sensitive grant</option><option value="a3">A3: P2 / H2, sensitive grant</option></select></div>
+    <div><label for="personal-person">Requested person UUID</label><input id="personal-person" aria-describedby="personal-help" spellcheck="false" autocomplete="off" value="11000000-0000-4000-8000-000000000001"></div>
+  </div>
+  <p id="personal-help">P1: <code>11000000-0000-4000-8000-000000000001</code>; P2: <code>11000000-0000-4000-8000-000000000002</code>. Edit the UUID to try another record. A1 and A2 share personal scope; only A1 has the extra sensitive grant.</p>
+  <div class="personal-actions"><button id="personal-list" type="button">List my personal records</button><button id="personal-detail" type="button">Read requested personal record</button><button id="personal-sensitive" type="button">Read requested sensitive note</button></div>
+  <p id="personal-status" role="status" aria-live="polite"></p>
+  <p id="personal-error" role="alert"></p>
+  <div class="grid two"><article><h3>Ordinary personal result</h3><pre id="personal-result"></pre></article><article><h3>Separate sensitive result</h3><pre id="personal-sensitive-result"></pre></article></div>
+</section>
+<p id="state" role="status" aria-live="polite"></p><section><h2>Numeric readings</h2><div class="grid two"><article><h3>Temperature</h3><div id="temperature"></div></article><article><h3>PM2.5</h3><div id="pm25"></div></article></div></section><section><h2>Boolean readings</h2><p class="notice">Simulated smoke and gas-leak readings are for teaching only; they are not real safety alerts.</p><div id="cards" class="grid cards"></div><article><h3>State history</h3><p>Step timelines show received readings in the selected window.</p><div id="timelines"></div></article></section></main></div><script type="module" src="/scripts/telemetry.js"></script><script type="module" src="/scripts/registration.js"></script><script type="module" src="/scripts/actuators.js"></script><script type="module" src="/scripts/personal-access.js"></script></body></html>

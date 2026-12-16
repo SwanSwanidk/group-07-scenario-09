@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.env
+.env.*
+dist/
+/evidence/run.yml
+/evidence/runtime.yml
+/evidence/tests.yml

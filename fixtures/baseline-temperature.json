@@ -1,0 +1,9 @@
+{
+  "type": "telemetry",
+  "event_id": "b57c2762-e14a-40c5-96b1-7dc765304841",
+  "device_id": "synthetic-probe",
+  "metric": "temperature",
+  "value": 31.5,
+  "timestamp": 1767225600,
+  "unit": "C"
+}

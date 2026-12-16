@@ -1,0 +1,8 @@
+{
+  "group_id": "group-demo",
+  "scenario_id": "S09",
+  "repository_url": "https://github.com/example/group-demo",
+  "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "workflow_run_url": "https://github.com/example/group-demo/actions/runs/1",
+  "generated_at_utc": "2026-01-01T00:00:00Z"
+}

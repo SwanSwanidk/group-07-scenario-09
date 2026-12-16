@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "run",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "group_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48,
+      "pattern": "^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$"
+    },
+    "scenario_id": {
+      "enum": [
+        "S09"
+      ]
+    },
+    "repository_url": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000,
+      "format": "uri"
+    },
+    "commit_sha": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000,
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "workflow_run_url": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000,
+      "format": "uri"
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000,
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "required": [
+    "group_id",
+    "scenario_id",
+    "repository_url",
+    "commit_sha",
+    "workflow_run_url",
+    "generated_at_utc"
+  ]
+}

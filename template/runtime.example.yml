@@ -1,0 +1,65 @@
+{
+  "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "compose_config": {
+    "command": [
+      "example"
+    ],
+    "status": "pass",
+    "exit_code": 0,
+    "output": "Synthetic example only."
+  },
+  "compose_up": {
+    "command": [
+      "example"
+    ],
+    "status": "pass",
+    "exit_code": 0,
+    "output": "Synthetic example only."
+  },
+  "broker_mode": "local",
+  "services": [
+    {
+      "name": "gateway",
+      "state": "running"
+    },
+    {
+      "name": "public-broker",
+      "state": "running"
+    },
+    {
+      "name": "environment",
+      "state": "running"
+    },
+    {
+      "name": "sensors",
+      "state": "running"
+    },
+    {
+      "name": "actuators",
+      "state": "running"
+    },
+    {
+      "name": "postgres",
+      "state": "running"
+    },
+    {
+      "name": "ingestion",
+      "state": "running"
+    },
+    {
+      "name": "backend",
+      "state": "running"
+    },
+    {
+      "name": "frontend",
+      "state": "running"
+    }
+  ],
+  "probes": [
+    {
+      "target": "API",
+      "observed": "Example HTTP 200",
+      "status": "pass"
+    }
+  ]
+}

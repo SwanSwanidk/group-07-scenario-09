@@ -1,0 +1,52 @@
+-- Additive Lesson 11 upgrade. Run within one transaction (psycopg connection context).
+-- Serialises both DDL and the once-only seed; never repopulates revoked grants.
+SELECT pg_advisory_xact_lock(110011);
+CREATE TABLE IF NOT EXISTS lesson11_schema_versions (version INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS demo_actors (actor_id UUID PRIMARY KEY, credential_digest TEXT UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS homes (home_id UUID PRIMARY KEY, home_label TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS people (person_id UUID PRIMARY KEY, display_name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS home_assignments (
+ person_id UUID PRIMARY KEY REFERENCES people(person_id), home_id UUID NOT NULL REFERENCES homes(home_id),
+ UNIQUE(person_id, home_id));
+CREATE TABLE IF NOT EXISTS actor_scopes (
+ actor_id UUID REFERENCES demo_actors(actor_id), person_id UUID NOT NULL, home_id UUID NOT NULL,
+ PRIMARY KEY(actor_id, person_id, home_id),
+ FOREIGN KEY(person_id, home_id) REFERENCES home_assignments(person_id, home_id));
+CREATE TABLE IF NOT EXISTS sensitive_grants (
+ actor_id UUID NOT NULL, person_id UUID NOT NULL, home_id UUID NOT NULL,
+ PRIMARY KEY(actor_id, person_id, home_id),
+ FOREIGN KEY(actor_id, person_id, home_id) REFERENCES actor_scopes(actor_id, person_id, home_id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS resident_sensitive (
+ person_id UUID PRIMARY KEY REFERENCES people(person_id), accommodation_note TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS access_audit (
+ audit_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ actor_id UUID, action TEXT NOT NULL CHECK(action IN ('personal_list','personal_read','sensitive_read')),
+ resource_id UUID, decision TEXT NOT NULL CHECK(decision IN ('allow','deny','error')),
+ reason_code TEXT NOT NULL CHECK(reason_code IN ('allowed','unauthenticated','not_found_or_denied','invalid_request','dependency_unavailable')),
+ occurred_at TIMESTAMPTZ NOT NULL, correlation_id UUID NOT NULL);
+DO $seed$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM lesson11_schema_versions WHERE version = 1) THEN
+  -- A1 demo credential: lesson11-peter-granted
+  INSERT INTO demo_actors VALUES ('13000000-0000-4000-8000-000000000001','625adfc0e9c2097f15de5a43a696bdeab0ee91446d0e1993f9e04717536b6e37') ON CONFLICT DO NOTHING;
+  -- A2 demo credential: lesson11-peter-basic
+  INSERT INTO demo_actors VALUES ('13000000-0000-4000-8000-000000000002','05299b4349f42774c3619e90a1eadcca7c1f86b3437e9fc3b19c5c1e9f109171') ON CONFLICT DO NOTHING;
+  -- A3 demo credential: lesson11-bruce-granted
+  INSERT INTO demo_actors VALUES ('13000000-0000-4000-8000-000000000003','b66387690b6f0ad917cd255ac0dbcbd6369e1e51f1eda0d07f6b8d45bfc33da4') ON CONFLICT DO NOTHING;
+  INSERT INTO people VALUES ('11000000-0000-4000-8000-000000000001','Peter Parker') ON CONFLICT DO NOTHING;
+  INSERT INTO homes VALUES ('12000000-0000-4000-8000-000000000001','Fictional home A') ON CONFLICT DO NOTHING;
+  INSERT INTO home_assignments VALUES ('11000000-0000-4000-8000-000000000001','12000000-0000-4000-8000-000000000001') ON CONFLICT DO NOTHING;
+  INSERT INTO resident_sensitive VALUES ('11000000-0000-4000-8000-000000000001','Invented example: use the quiet study area.') ON CONFLICT DO NOTHING;
+  INSERT INTO people VALUES ('11000000-0000-4000-8000-000000000002','Bruce Wayne') ON CONFLICT DO NOTHING;
+  INSERT INTO homes VALUES ('12000000-0000-4000-8000-000000000002','Fictional home B') ON CONFLICT DO NOTHING;
+  INSERT INTO home_assignments VALUES ('11000000-0000-4000-8000-000000000002','12000000-0000-4000-8000-000000000002') ON CONFLICT DO NOTHING;
+  INSERT INTO resident_sensitive VALUES ('11000000-0000-4000-8000-000000000002','Invented example: provide a larger print activity sheet.') ON CONFLICT DO NOTHING;
+  INSERT INTO actor_scopes VALUES ('13000000-0000-4000-8000-000000000001','11000000-0000-4000-8000-000000000001','12000000-0000-4000-8000-000000000001') ON CONFLICT DO NOTHING;
+  INSERT INTO sensitive_grants VALUES ('13000000-0000-4000-8000-000000000001','11000000-0000-4000-8000-000000000001','12000000-0000-4000-8000-000000000001') ON CONFLICT DO NOTHING;
+  INSERT INTO actor_scopes VALUES ('13000000-0000-4000-8000-000000000002','11000000-0000-4000-8000-000000000001','12000000-0000-4000-8000-000000000001') ON CONFLICT DO NOTHING;
+  INSERT INTO actor_scopes VALUES ('13000000-0000-4000-8000-000000000003','11000000-0000-4000-8000-000000000002','12000000-0000-4000-8000-000000000002') ON CONFLICT DO NOTHING;
+  INSERT INTO sensitive_grants VALUES ('13000000-0000-4000-8000-000000000003','11000000-0000-4000-8000-000000000002','12000000-0000-4000-8000-000000000002') ON CONFLICT DO NOTHING;
+  INSERT INTO lesson11_schema_versions VALUES (1);
+ END IF;
+END
+$seed$;

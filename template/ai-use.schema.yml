@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ai-use",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "student_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000,
+      "pattern": "^[0-9]{4,20}$"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000,
+            "pattern": "^AI-[A-Za-z0-9-]+$"
+          },
+          "date_utc": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000,
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "task_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "prompt_excerpt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "response_excerpt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "decision": {
+            "enum": [
+              "adopted",
+              "adapted",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "output_used": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "verification_method": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "verification_result": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "evidence_refs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          }
+        },
+        "required": [
+          "id",
+          "date_utc",
+          "task_ref",
+          "tool",
+          "purpose",
+          "prompt_excerpt",
+          "response_excerpt",
+          "decision",
+          "reason",
+          "output_used",
+          "verification_method",
+          "verification_result",
+          "evidence_refs"
+        ]
+      }
+    },
+    "no_individual_use_reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000
+    }
+  },
+  "required": [
+    "student_id",
+    "entries"
+  ]
+}

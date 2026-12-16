@@ -1,0 +1,31 @@
+name: Check project
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install evidence validation tools
+        run: python -m pip install -r requirements-ci.txt
+      - name: Install declared project dependencies
+        run: python tools/project.py install
+      - name: Check example records, authored evidence and tests
+        run: |
+          python tools/validate.py --examples
+          python tools/project.py check

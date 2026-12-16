@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "group-answer",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "architecture": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000,
+            "pattern": "^US-0[1-7]$"
+          },
+          "implementation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "evidence_refs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          }
+        },
+        "required": [
+          "id",
+          "implementation",
+          "evidence_refs"
+        ]
+      }
+    },
+    "baseline_differences": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000
+    },
+    "startup_refs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 240
+      }
+    },
+    "responsible_data_handling": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000
+    },
+    "limitations": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000
+    }
+  },
+  "required": [
+    "architecture",
+    "requirements",
+    "baseline_differences",
+    "startup_refs",
+    "responsible_data_handling",
+    "limitations"
+  ]
+}

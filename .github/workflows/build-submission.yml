@@ -1,0 +1,43 @@
+name: Build submission ZIP
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MERGED_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install evidence validation tools
+        run: python -m pip install -r requirements-ci.txt
+      - name: Install declared project dependencies
+        run: python tools/project.py install
+      - name: Verify merged project and build submission
+        run: |
+          export GITHUB_SHA="$MERGED_SHA"
+          python tools/validate.py --examples
+          python tools/project.py runtime
+          python tools/project.py package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: submission-${{ github.event.pull_request.merge_commit_sha }}
+          path: dist/128-354-final-exam-*.zip
+          if-no-files-found: error

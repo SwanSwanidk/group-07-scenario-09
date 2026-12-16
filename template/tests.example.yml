@@ -1,0 +1,17 @@
+{
+  "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "tests_available": {
+    "python": true,
+    "frontend": true
+  },
+  "runs": [
+    {
+      "command": [
+        "example"
+      ],
+      "status": "pass",
+      "exit_code": 0,
+      "output": "Synthetic example only."
+    }
+  ]
+}

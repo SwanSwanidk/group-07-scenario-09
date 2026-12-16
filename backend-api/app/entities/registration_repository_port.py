@@ -1,0 +1,9 @@
+from typing import Protocol, ContextManager
+
+
+class RegistrationRepositoryPort(Protocol):
+    def ensure_schema(self) -> None: ...
+    def register(self, device_id: str) -> tuple[dict, bool]: ...
+    def locked_rows(self) -> ContextManager[list[dict]]:
+        """Hold a stable registration set until the caller leaves the context."""
+        ...

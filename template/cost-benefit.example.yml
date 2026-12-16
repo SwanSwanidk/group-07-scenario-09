@@ -1,0 +1,41 @@
+{
+  "requirement_id": "S09-R30",
+  "intended_user": "Authorised operator",
+  "activity": "Identify a discrepancy between registered and metered dispatch",
+  "procedure": "Present TANK-01 dispatch TX-01 with 100 L registered and 90 L metered and a 5 L discrepancy threshold. Time both lookups under identical conditions.",
+  "evidence_refs": [
+    "fixtures/scenario-cases.yml"
+  ],
+  "baseline": {
+    "value": 60,
+    "unit": "s",
+    "source": "Synthetic illustration, replace with an observed result",
+    "kind": "simulated"
+  },
+  "prototype": {
+    "value": 40,
+    "unit": "s",
+    "source": "Synthetic illustration, replace with an observed result",
+    "kind": "simulated"
+  },
+  "one_time_cost": {
+    "value": null,
+    "currency": "THB",
+    "source": "Record actual development hours and cite any valued labour, hardware or setup costs."
+  },
+  "annual_operating_cost": {
+    "value": null,
+    "currency": "THB",
+    "source": "Cite operating costs for the chosen deployment."
+  },
+  "assumptions": [
+    "TX-01 has a 10 L discrepancy alert. Use identical start and stop rules."
+  ],
+  "difference": -20,
+  "annual_benefit": null,
+  "annual_net_benefit": null,
+  "simple_payback_years": null,
+  "missing_inputs": [
+    "Observed timings, actual development hours, task frequency, labour cost basis and deployment costs"
+  ]
+}
