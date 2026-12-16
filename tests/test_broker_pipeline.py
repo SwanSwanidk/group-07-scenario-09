@@ -67,12 +67,12 @@ class BrokerPipelineTests(unittest.TestCase):
         return json.loads(self.public.publish.call_args.args[1])
 
     def test_distinct_connections_and_subscriptions(self):
-        self.assertEqual([row[0][0] for row in self.connections], ["gw-private", "gw-public"])
+        self.assertEqual([row[0][0] for row in self.connections], ["gw-private", "s09-local-gateway"])
         self.assertEqual([row[1]["host"] for row in self.connections], ["localhost", "public-broker"])
         self.gateway._on_private_connect(self.private)
         self.gateway._on_public_connect(self.public)
         private_topics = {call.args[0] for call in self.private.subscribe.call_args_list}
-        self.assertEqual(private_topics, {f"my-house/gw/+/{metric}" for metric in ("temperature", "pm25", "smoke", "leak", "status")})
+        self.assertEqual(private_topics, {f"my-house/gw/+/{metric}" for metric in ("temperature", "pm25", "smoke", "leak", "tank", "status")})
         self.public.subscribe.assert_called_once_with("my-house/gw/in", qos=1)
         self.gateway.start()
         self.gateway.stop()
@@ -173,6 +173,37 @@ class BrokerPipelineTests(unittest.TestCase):
         self.assertTrue(queue.empty())
         self.assertEqual(store.stages[-1]["stage"], "message_rejected")
         self.assertEqual(len(store.events), 1)
+
+
+class S09GatewayTests(BrokerPipelineTests):
+    """US-01 (Sai): the Gateway relays TANK-01 envelopes to the scoped topic."""
+
+    def setUp(self):
+        super().setUp()
+        self.gateway.registration.admits.side_effect = lambda device_id: True
+        self.tank = {"event_id": "s09-trace-01", "run_id": "local", "device_id": "TANK-01",
+                     "timestamp": "2026-11-25T12:01:00Z", "value": 900, "unit": "L",
+                     "sensor_field": "tank_level"}
+
+    def test_s09_envelope_is_forwarded_unchanged_with_event_id(self):
+        self.send_reading(self.tank, topic="my-house/gw/TANK-01/tank")
+        topic, body = self.public.publish.call_args.args[:2]
+        self.assertEqual(topic, "128-354/s09/local/telemetry/TANK-01")
+        self.assertEqual(json.loads(body), self.tank)
+        self.assertEqual(self.public.publish.call_args.kwargs["qos"], 1)
+
+    def test_s09_wrong_run_or_identity_is_dropped(self):
+        for payload in ({**self.tank, "run_id": "other-run"}, {**self.tank, "device_id": "t1"},
+                        {k: v for k, v in self.tank.items() if k != "event_id"}):
+            with self.subTest(payload=payload):
+                self.public.publish.reset_mock()
+                self.send_reading(payload, topic="my-house/gw/TANK-01/tank")
+                self.public.publish.assert_not_called()
+
+    def test_s09_unregistered_tank_is_dropped(self):
+        self.gateway.registration.admits.side_effect = lambda device_id: False
+        self.send_reading(self.tank, topic="my-house/gw/TANK-01/tank")
+        self.public.publish.assert_not_called()
 
 
 if __name__ == "__main__":

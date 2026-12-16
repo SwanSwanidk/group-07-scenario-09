@@ -17,6 +17,36 @@ from registration_client import RegistrationClient
 from test_registration_sync import snapshot
 
 
+class S09TankEnvironmentTests(unittest.TestCase):
+    """US-01 (Sai): TANK-01 readings come from the Environment over HTTP."""
+
+    def setUp(self):
+        self.now = 0
+        self.environment = Environment(clock=lambda: self.now)
+
+    def test_tank_starts_with_all_four_fields(self):
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01"),
+                         {"tank_level": 880.0, "oil_temperature": 42.0, "flow_rate": 15.0, "pressure": 310.0})
+
+    def test_open_inlet_fills_five_litres_per_ten_seconds_up_to_capacity(self):
+        self.now = 39
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01")["tank_level"], 895.0)
+        self.now = 40
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01")["tank_level"], 900.0)
+        self.now = 10_000
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01")["tank_level"], 1000.0)
+
+    def test_injector_preserves_fixture_event_and_device_ids(self):
+        from sensors.main import fixture_payload, load_fixtures
+        cases = load_fixtures()
+        fixture_id, payload = fixture_payload(cases, "S09-C20")
+        self.assertEqual((fixture_id, payload["event_id"], payload["device_id"], payload["value"]),
+                         ("S09-X20", "s09-trace-01", "TANK-01", 900))
+        self.assertEqual(payload["run_id"], "local")
+        with self.assertRaises(ValueError):
+            fixture_payload(cases, "S09-X22")  # a command fixture is not telemetry
+
+
 class EnvironmentProfilesTests(unittest.TestCase):
     def setUp(self):
         self.now = 0

@@ -9,8 +9,8 @@ import uuid
 
 import paho.mqtt.client as mqtt
 
-from configurations.constants import APPLICATION_IN, APPLICATION_OUT, PUBLIC_RUN_ID, TOPIC_ROOT
-from configurations.device_registry import ACTUATOR_IDS, SENSOR_METRICS, parse_application_command, parse_actuator_status, sensor_matches
+from configurations.constants import APPLICATION_IN, APPLICATION_OUT, S09_RUN_ID, TOPIC_ROOT, s09_client_id, s09_topic
+from configurations.device_registry import ACTUATOR_IDS, SENSOR_METRICS, S09_TANK_ID, parse_application_command, parse_actuator_status, sensor_matches
 from mqtt_connection import MqttConnection
 from registration_client import RegistrationClient
 
@@ -30,7 +30,7 @@ class Gateway:
             port=int(os.getenv("PRIVATE_MQTT_PORT", "1883")),
         )
         self.public_mqtt = MqttConnection(
-            f"{PUBLIC_RUN_ID}-{id}-public" if PUBLIC_RUN_ID else f"{id}-public", self._on_public_connect, self._on_public_message,
+            s09_client_id("gateway"), self._on_public_connect, self._on_public_message,
             host=os.getenv("PUBLIC_MQTT_HOST", "public-broker"),
             port=int(os.getenv("PUBLIC_MQTT_PORT", "1883")),
         )
@@ -88,7 +88,10 @@ class Gateway:
             logger.warning("Invalid JSON on %s", message.topic)
             return
 
-        if metric in SENSOR_METRICS:
+        if metric == "tank" and device_id == S09_TANK_ID:
+            self._forward_s09(device_id, payload)
+
+        elif metric in SENSOR_METRICS:
             # Forward only readings that match a configured sensor and metric.
             if not self._valid_sensor_message(device_id, metric, payload):
                 logger.warning("Invalid sensor data on %s: %r", message.topic, payload)
@@ -126,6 +129,28 @@ class Gateway:
                 qos=1,
                 retain=True,
             )
+
+    def _forward_s09(self, device_id: str, payload: object) -> None:
+        """Relay one S09 envelope unchanged to the run-scoped telemetry topic.
+
+        The Gateway checks identity and scope only. Ingestion validates the
+        values, so every rejection reason is recorded in one place.
+        """
+
+        event_id = payload.get("event_id") if isinstance(payload, dict) else None
+        if (not isinstance(payload, dict) or payload.get("device_id") != device_id
+                or type(event_id) is not str or not 0 < len(event_id) <= 100):
+            logger.warning("S09 message without device_id/event_id identity was dropped")
+            return
+        if payload.get("run_id") != S09_RUN_ID:
+            logger.warning("S09 event_id=%s dropped: run_id is outside run %s", event_id, S09_RUN_ID)
+            return
+        topic = s09_topic("telemetry", device_id)
+        result = self.public_mqtt.client.publish(topic, json.dumps(payload), qos=1)
+        if result.rc == mqtt.MQTT_ERR_SUCCESS:
+            logger.info("Queued S09 telemetry event_id=%s topic=%s", event_id, topic)
+        else:
+            logger.error("S09 telemetry publication failed event_id=%s rc=%s", event_id, result.rc)
 
     @staticmethod
     def _valid_sensor_message(device_id: str, metric: str, payload: object) -> bool:
