@@ -1,0 +1,22 @@
+{
+  "student_id": "00000001",
+  "entries": [
+    {
+      "id": "AI-01",
+      "date_utc": "2026-01-01T00:00:00Z",
+      "task_ref": "US-01",
+      "tool": "Browser WebChat",
+      "purpose": "Draft a fixture",
+      "prompt_excerpt": "Suggest fields for a synthetic tank-level telemetry payload",
+      "response_excerpt": "Use a numeric value",
+      "decision": "adapted",
+      "reason": "Aligned the payload with the S09-X20 fixture",
+      "output_used": "Synthetic tank-level fixture",
+      "verification_method": "Compare the suggested fields with S09-X20",
+      "verification_result": "Synthetic example result",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml"
+      ]
+    }
+  ]
+}
