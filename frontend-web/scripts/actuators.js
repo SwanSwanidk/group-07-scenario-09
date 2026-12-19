@@ -9,6 +9,8 @@ const messages = new Map();
 let states = [];
 let current = false;
 let refreshing = false;
+// S09 safety actuators are controlled only from the authorised TANK-01 panel.
+const OIL_ACTUATORS = new Set(['INLET-01', 'COOL-01', 'PUMP-01', 'SAFETY-01']);
 
 async function request(path, options = {}) {
   const response = await fetch(`/api/v1${path}`, {...options, signal: AbortSignal.timeout(5000)});
@@ -68,7 +70,7 @@ async function refresh() {
   try {
     const data = await request('/actuators');
     if (!Array.isArray(data?.actuators)) throw new Error('Unexpected actuator response.');
-    states = data.actuators;
+    states = data.actuators.filter(state => !OIL_ACTUATORS.has(state.device_id));
     current = true;
     for (const state of states) {
       const pending = requests.get(state.device_id);

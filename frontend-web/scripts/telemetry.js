@@ -36,3 +36,121 @@ document.querySelector('#controls').addEventListener('submit', event => { event.
 document.querySelector('#window').addEventListener('change', refresh);
 refresh();
 
+
+// ===== S09 Oil Registration (US-01, Aung) ====================================
+// Phone view: find one source event ID in raw and processed SQL, and show the
+// latest processed value, unit and rule status for each TANK-01 field.
+const OIL_FIELDS = [['tank_level', 'Tank level'], ['oil_temperature', 'Oil temperature'], ['flow_rate', 'Flow rate'], ['pressure', 'Pressure']];
+const OIL_STATUS = {inlet_closed: 'inlet_closed = true', cooling_on: 'cooling_on = true', pump_high: 'pump_high = true', safety_closed: 'safety_closed = true', normal: 'normal'};
+const oilStatus = status => OIL_STATUS[status] || status;
+const oilValue = row => row.numeric_value == null ? '' : `${row.numeric_value} ${row.unit ?? ''}`.trim();
+
+function oilEventView(data) {
+  const raw = data.raw, sql = data.processed;
+  if (!raw && !sql) return `<p><strong>${esc(data.event_id)}</strong>: no raw row and no SQL row in this database.</p>`;
+  const rows = [
+    ['Source event ID', esc(data.event_id)],
+    ['Raw row', raw ? `present — received ${timeMarkup(raw.received_at)} via ${esc(raw.source)}` : 'absent'],
+    ['SQL row', sql ? `present — processed ${timeMarkup(sql.processed_at)}` : 'absent'],
+  ];
+  if (sql) rows.push(['Device', esc(sql.device_id)], ['Record', esc(sql.sensor_field || sql.record_kind)],
+    ['Value', esc(oilValue(sql) || '—')], ['Status', `<strong class="${sql.alert ? 'oil-alert' : ''}">${esc(oilStatus(sql.status))}</strong>`],
+    ['Observed (UTC)', timeMarkup(sql.observed_at)]);
+  return `<div class="table-wrap"><table class="oil-kv"><caption>Event ${esc(data.event_id)} (run ${esc(data.run_id)})</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+async function oilLookup(eventId) {
+  const result = document.querySelector('#oil-event-result');
+  result.textContent = 'Looking up event…';
+  try {
+    result.innerHTML = oilEventView(await get(`/s09/events/${encodeURIComponent(eventId)}`));
+  } catch (error) {
+    result.innerHTML = `<p class="oil-error">Lookup failed: ${esc(error.message)}</p>`;
+  }
+}
+
+async function oilRefreshLatest() {
+  const error = document.querySelector('#oil-latest-error');
+  try {
+    const data = await get('/s09/latest');
+    document.querySelector('#oil-run').textContent = data.run_id;
+    document.querySelector('#oil-latest').innerHTML = OIL_FIELDS.map(([field, label]) => {
+      const row = data.items.find(item => item.sensor_field === field);
+      return `<article><p class="eyebrow">${esc(label)}</p>${row ? `<strong class="status">${esc(oilValue(row))}</strong><p class="${row.alert ? 'oil-alert' : ''}">${esc(oilStatus(row.status))}</p><p class="oil-id">Event <code>${esc(row.source_event_id)}</code><br>Observed ${timeMarkup(row.observed_at)}</p>` : '<p>No reading yet.</p>'}</article>`;
+    }).join('');
+    error.textContent = '';
+  } catch (failure) {
+    error.textContent = `Could not refresh TANK-01 readings: ${failure.message} Values shown may be old.`;
+  }
+}
+
+document.querySelector('#oil-lookup').addEventListener('submit', event => {
+  event.preventDefault();
+  oilLookup(document.querySelector('#oil-event').value.trim());
+});
+// A link such as /?s09_event=s09-trace-01#oil opens straight on that event.
+const oilLinked = new URLSearchParams(location.search).get('s09_event');
+if (oilLinked) { document.querySelector('#oil-event').value = oilLinked; oilLookup(oilLinked); }
+oilRefreshLatest();
+setInterval(oilRefreshLatest, 5000);
+
+// ===== S09 TANK-01 controls (US-02, Aung) ====================================
+const OIL_ACTUATOR_ROWS = [
+  {id: 'INLET-01', label: 'Inlet valve', states: ['open', 'closed'], engage: 'close inlet', release: 'open inlet'},
+  {id: 'COOL-01', label: 'Cooling system', states: ['off', 'on'], engage: 'cool', release: 'stop cooling'},
+  {id: 'PUMP-01', label: 'Pump', states: ['normal', 'high'], engage: 'increase pump speed', release: 'normal pump speed'},
+  {id: 'SAFETY-01', label: 'Safety shut-off valve', states: ['open', 'closed'], engage: 'close safety valve', release: 'open safety valve'},
+];
+const OIL_COMMAND_STATES = {pending: 'accepted — waiting for the actuator report', observed: 'confirmed by actuator report',
+  publication_failed: 'not delivered to the broker', timed_out: 'no matching report within 10 s', rejected: 'rejected by Gateway'};
+const oilSending = new Set();
+
+function oilActuatorRow(config, state) {
+  const observed = state?.observed;
+  const reported = observed && observed.value != null ? config.states[observed.value ? 1 : 0] : null;
+  const freshness = observed?.state === 'fresh' ? 'fresh' : 'stale';
+  const command = state?.command;
+  const ready = state?.activation === 'active' && command?.state !== 'pending' && !oilSending.has(config.id);
+  const button = name => `<button type="button" data-oil-command="${esc(name)}" ${ready ? '' : 'disabled'}>${esc(name)}</button>`;
+  return `<tr><th scope="row">${esc(config.label)}<br><code>${esc(config.id)}</code></th>` +
+    `<td data-label="Reported state">${state ? (reported ? `<strong>${esc(reported)}</strong> (${freshness}, ${timeMarkup(observed.received_at)})` : 'unknown — no report yet') : 'not registered'}</td>` +
+    `<td data-label="Latest command">${command ? `${esc(command.name || (command.value ? 'engage' : 'release'))}: ${esc(OIL_COMMAND_STATES[command.state] || command.state)}<br><code>${esc(command.command_id)}</code>` : 'none'}</td>` +
+    `<td class="oil-buttons" data-label="Send">${button(config.engage)} ${button(config.release)}</td></tr>`;
+}
+
+async function oilRefreshActuators() {
+  try {
+    const data = await get('/actuators');
+    const byId = new Map(data.actuators.map(item => [item.device_id, item]));
+    document.querySelector('#oil-actuator-rows').innerHTML = OIL_ACTUATOR_ROWS.map(config => oilActuatorRow(config, byId.get(config.id))).join('');
+  } catch (failure) {
+    document.querySelector('#oil-command-message').textContent = `Could not refresh TANK-01 actuators: ${failure.message}`;
+  }
+}
+
+document.querySelector('#oil-actuator-rows').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-oil-command]');
+  if (!button || button.disabled) return;
+  const command = button.dataset.oilCommand;
+  const config = OIL_ACTUATOR_ROWS.find(row => row.engage === command || row.release === command);
+  const message = document.querySelector('#oil-command-message');
+  oilSending.add(config.id);
+  message.textContent = `Sending "${command}"…`;
+  try {
+    const response = await fetch('/api/v1/s09/commands', {
+      method: 'POST', signal: AbortSignal.timeout(8000),
+      headers: {'Content-Type': 'application/json', Authorization: `Bearer ${document.querySelector('#oil-token').value}`},
+      body: JSON.stringify({device_id: 'TANK-01', command}),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error?.message || `Request failed (${response.status}).`);
+    message.textContent = `"${command}" accepted as command ${data.command_id}. Waiting for ${data.actuator_id} to report "${data.requested_state}".`;
+  } catch (failure) {
+    message.textContent = `"${command}" was not accepted: ${failure.message}`;
+  } finally {
+    oilSending.delete(config.id);
+    oilRefreshActuators();
+  }
+});
+oilRefreshActuators();
+setInterval(oilRefreshActuators, 2000);
