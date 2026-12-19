@@ -1,11 +1,27 @@
 {
-  "group_id": "group-demo",
+  "group_id": "group07",
   "scenario_id": "S09",
   "project_title": "Oil Registration",
   "members": [
     {
-      "student_id": "00000001",
-      "github_username": "example-student"
+      "student_id": "6804860018",
+      "github_username": "SwanSwanidk"
+    },
+    {
+      "student_id": "6804860016",
+      "github_username": "zayyanlinn22-gif"
+    },
+    {
+      "student_id": "6804860006",
+      "github_username": "TheinHtetAung-ux"
+    },
+    {
+      "student_id": "6704864036",
+      "github_username": "Andrewluyote"
+    },
+    {
+      "student_id": "6704864004",
+      "github_username": "pmhpmh16"
     }
   ],
   "paths": {
