@@ -263,3 +263,22 @@ Adjacent boundary: `inject S09-C08 --event-id s09-rule-08-b1 --set metered_volum
 SELECT source_event_id, transaction_id, numeric_value AS difference_l, status, alert, observed_at
 FROM s09_processed_events WHERE record_kind = 'discrepancy' AND transaction_id = 'TX-01';
 ```
+
+### US-05 · AC-11 · S09-C22 (command accepted, report matches, condition changes)
+
+S09-X22 is a command fixture, so it is sent through the authorised API rather than injected as telemetry.
+
+1. Observer running; INLET-01 registered and active; `.env` token set.
+2. Send `close inlet` (curl above, or the TANK-01 controls in the phone view).
+3. Record three separate observations, all with the same `command_id`:
+   - API `202` response and the observer's `.../command/TANK-01` message (acceptance);
+   - the observer's `.../state/TANK-01` message with `type: state`, `state: closed` and that `command_id` (actuator report);
+   - the next `.../telemetry/TANK-01` `tank_level` reading, which stays at the same value from then on (simulated effect).
+4. `GET /api/v1/s09/commands/{command_id}` (and the **Command** panel in the phone view) shows all three steps together.
+
+```sql
+SELECT command_id, command, actuator_id, requested_state, role, accepted_at, outcome, reported_state, report_event_id, reported_at
+FROM s09_command_audit ORDER BY accepted_at DESC LIMIT 5;
+```
+
+The audit row is written before the command is published; if PostgreSQL is unavailable the API answers 503 and nothing is sent. Tokens are never stored or logged.
