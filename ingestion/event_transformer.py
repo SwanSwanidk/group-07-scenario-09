@@ -1,9 +1,15 @@
 import math
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
 from telemetry_event import TelemetryEvent
+
+# S09 contract shared with the Gateway (Sai) and PostgreSQL (Thein).
+S09_TANK_ID = "TANK-01"
+S09_FIELDS = {"tank_level": "L", "oil_temperature": "deg C", "flow_rate": "L/min", "pressure": "kPa"}
+S09_EVENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
 
 
 class EventTransformer:
@@ -37,6 +43,59 @@ class EventTransformer:
                 raise ValueError("unit must be a string or null")
         except (KeyError, TypeError, OverflowError, OSError) as exc:
             raise ValueError("Invalid telemetry envelope") from exc
+
+    # --- S09 Oil Registration (US-01, Zay) ---------------------------------
+    def validate_s09(self, raw, topic_device, run_id):
+        """Check one S09 envelope before any row is written; return its kind.
+
+        A ValueError message is the rejection reason. It never echoes payload
+        values, so it is safe to log.
+        """
+        if not isinstance(raw, dict):
+            raise ValueError("S09 payload must be a JSON object")
+        event_id = raw.get("event_id")
+        if type(event_id) is not str or not S09_EVENT_ID.fullmatch(event_id):
+            raise ValueError("event_id is missing or invalid")
+        if raw.get("run_id") != run_id:
+            raise ValueError("run_id is outside this run's namespace")
+        if raw.get("device_id") != S09_TANK_ID or topic_device != S09_TANK_ID:
+            raise ValueError("device_id must be TANK-01 and match the topic")
+        self.s09_timestamp(raw.get("timestamp"))
+        if "sensor_field" in raw:
+            self._s09_reading(raw)
+            return "reading"
+        if "pressure_kpa" in raw or "tank_level_l" in raw:
+            # US-02 S09-X09: combined safety interlock check.
+            self.s09_number(raw, "pressure_kpa")
+            self.s09_number(raw, "tank_level_l")
+            return "interlock"
+        raise ValueError("Unknown S09 record: expected sensor_field or an interlock check")
+
+    @staticmethod
+    def s09_timestamp(value):
+        """Accept ISO 8601 UTC text such as 2026-11-25T12:00:00Z."""
+        if type(value) is not str or not (value.endswith("Z") or value.endswith("+00:00")):
+            raise ValueError("timestamp must be ISO 8601 UTC text")
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("timestamp must be ISO 8601 UTC text") from None
+
+    @staticmethod
+    def s09_number(raw, key):
+        """Return a finite JSON number; reject strings, booleans, null and NaN."""
+        value = raw.get(key)
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError(f"{key} must be a finite number")
+        return value
+
+    def _s09_reading(self, raw):
+        field = raw["sensor_field"]
+        if field not in S09_FIELDS:
+            raise ValueError("sensor_field is not a TANK-01 field")
+        self.s09_number(raw, "value")
+        if raw.get("unit") != S09_FIELDS[field]:
+            raise ValueError(f"unit for {field} must be {S09_FIELDS[field]}")
 
     def transform(self, raw):
         """Convert a validated envelope without changing its original data."""

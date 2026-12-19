@@ -310,6 +310,18 @@ class S09IngestionTests(unittest.TestCase):
                 self.assertIn('"rejected"', logs.output[0])
         self.assertEqual(getattr(self.store, "s09_raw", {}), {})
 
+    def test_us02_fixture_readings_and_interlock_are_accepted(self):
+        from sensors.main import fixture_payload, load_fixtures
+        cases = load_fixtures()
+        for fixture in ("S09-X01", "S09-X02", "S09-X03", "S09-X04", "S09-X09"):
+            with self.subTest(fixture=fixture):
+                _, payload = fixture_payload(cases, fixture)
+                self.deliver(payload)
+                self.assertIn(payload["event_id"], self.store.s09_sql)
+        with self.assertLogs(level="WARNING"):
+            self.deliver({**payload, "event_id": "s09-x09-bad", "pressure_kpa": "310"})
+        self.assertNotIn("s09-x09-bad", self.store.s09_raw)
+
     def test_reading_on_another_device_topic_is_rejected(self):
         with self.assertLogs(level="WARNING"):
             self.deliver(self.event, topic="128-354/s09/local/telemetry/TANK-02")
