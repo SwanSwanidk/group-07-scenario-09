@@ -363,3 +363,16 @@ docker compose exec ingestion python main.py replay s09-failure-02
 ```
 
 Reset for a rerun: delete any leftover fault row, `SELECT s09_reset_run('...')`, confirm both IDs are absent, then repeat steps 1 to 4.
+
+### F-03 · AC-15 · S09-C25 (invalid numeric field)
+
+S09-X25 carries a valid 900 L, so the trigger changes the number:
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C25 --set value=-1
+docker compose exec sensors python -m sensors.main inject S09-C25 --event-id s09-failure-03-b --set value='"900"'   # number sent as text
+```
+
+Expected: the observer shows the message; the ingestion log has `"rejected"` with `tank_level must be between 0 and 1000 L` (or `value must be a finite number`); `s09_rejections` holds that reason; there is no raw row and no SQL row. The phone lookup shows the reason. The service keeps running (`docker compose ps`); a following valid inject (for example `inject S09-C20`) is processed normally.
+
+Limits: tank_level 0-1000 L, oil_temperature -20-120 deg C, flow_rate 0-200 L/min, pressure 0-1000 kPa. PostgreSQL enforces the same limits with CHECK constraints.
