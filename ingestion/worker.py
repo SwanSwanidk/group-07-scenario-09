@@ -1,3 +1,4 @@
+import json
 import logging
 from threading import current_thread
 from time import monotonic
@@ -35,12 +36,41 @@ class Worker:
                      "succeeded" if inserted else "duplicate", worker_name=name,
                      duration_ms=max(0, int((monotonic() - started) * 1000)))
 
+    def process_s09(self, raw, topic):
+        """US-01 (Zay): commit the raw row first, then the typed SQL row.
+
+        Two separate transactions: if processing fails, the accepted raw row
+        stays and the event is visibly missing from SQL (see F-02).
+        """
+        event_id = raw["event_id"]
+        try:
+            inserted = self.store.s09_accept_raw(raw, topic)
+        except Exception as exc:
+            logging.error(json.dumps({"s09": "raw_write_failed", "event_id": event_id,
+                                      "error_type": type(exc).__name__}))
+            return
+        if not inserted:
+            logging.warning(json.dumps({"s09": "duplicate", "event_id": event_id}))
+            return
+        try:
+            status = self.store.s09_process(event_id)
+        except Exception as exc:
+            # Only the exception type is logged: database text can hold secrets.
+            logging.error(json.dumps({"s09": "sql_write_failed", "event_id": event_id,
+                                      "error_type": type(exc).__name__,
+                                      "result": "raw kept; processed row missing"}))
+            return
+        logging.info(json.dumps({"s09": "processed", "event_id": event_id, "status": status}))
+
     def run(self):
         """Consume each queue entry once, continuing after unexpected errors."""
         while True:
-            raw, trace = self.queue.get()
+            item = self.queue.get()
             try:
-                self.process(raw, trace)
+                if item[0] == "s09":
+                    self.process_s09(item[1], item[2])
+                else:
+                    self.process(*item)
             except Exception:
                 logging.exception("Unexpected worker error")
             finally:

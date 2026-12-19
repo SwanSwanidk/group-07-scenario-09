@@ -60,10 +60,10 @@ class RegistrationTests(unittest.TestCase):
 
     def test_fresh_catalogue_and_layout_are_independent_of_registration(self):
         devices = self.client.get("/api/v1/devices/catalogue").json()["devices"]
-        self.assertEqual(len(devices), 28)
+        self.assertEqual(len(devices), 29)  # 28 home devices + S09 TANK-01
         self.assertEqual([d["device_id"] for d in devices], sorted(DEVICE_REGISTRY))
         validate_layout(DEVICE_REGISTRY)
-        self.assertEqual(sum(map(len, ROOM_LAYOUT.values())), 28)
+        self.assertEqual(sum(map(len, ROOM_LAYOUT.values())), 29)
         self.assertEqual(next(d for d in devices if d["device_id"] == "ac1")["commands"], {"set_power": [False, True]})
         self.assertEqual(self.client.get("/api/v1/registrations").json(), {
             "registrations": [], "gateway": {"state": "unknown", "acknowledged_at": None, "revision": None}})

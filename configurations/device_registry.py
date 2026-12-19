@@ -27,7 +27,7 @@ from configurations.device_spec import DeviceSpec
 _POWER_COMMANDS = MappingProxyType({"set_power": CommandSpec(bool, (False, True))})
 
 # A frozenset is a set whose members cannot be added or removed.
-_SUPPORTED_SENSOR_METRICS = frozenset(("temperature", "pm25", "smoke", "leak"))
+_SUPPORTED_SENSOR_METRICS = frozenset(("temperature", "pm25", "smoke", "leak", "tank"))
 
 
 def _sensor(metric: str) -> DeviceSpec:
@@ -69,6 +69,17 @@ DEVICE_REGISTRY: Mapping[str, DeviceSpec] = MappingProxyType({
     "ac4": _actuator(),
     "f1": _actuator(),
     "f2": _actuator(),
+    # S09 Oil Registration: one synthetic tank publishes four process values.
+    "TANK-01": _sensor("tank"),
+})
+
+# S09 tank fields and the only unit accepted for each one.
+S09_TANK_ID = "TANK-01"
+S09_FIELDS = MappingProxyType({
+    "tank_level": "L",
+    "oil_temperature": "deg C",
+    "flow_rate": "L/min",
+    "pressure": "kPa",
 })
 
 # Collect each sensor metric once. dict.fromkeys preserves first-seen order;
@@ -200,7 +211,7 @@ def catalogue_entry(device_id: str) -> dict:
     from configurations.room_layout import DEVICE_ROOMS
     spec = DEVICE_REGISTRY[device_id]
     sensor_types = {"temperature": "temperature_sensor", "pm25": "pm25_sensor",
-                    "smoke": "smoke_sensor", "leak": "gas_leak_sensor"}
+                    "smoke": "smoke_sensor", "leak": "gas_leak_sensor", "tank": "oil_tank"}
     device_type = (sensor_types[spec.metric] if spec.kind == "sensor" else
                    "air_conditioner" if device_id.startswith("ac") else "fan")
     entry = dict(device_id=device_id, kind=spec.kind, device_type=device_type,
@@ -208,7 +219,7 @@ def catalogue_entry(device_id: str) -> dict:
                                              for name, command in spec.commands.items()},
                  room=DEVICE_ROOMS[device_id])
     if spec.kind == "sensor":
-        entry["interval_seconds"] = {"temperature": 10, "pm25": 20, "smoke": 30, "leak": 30}[spec.metric]
+        entry["interval_seconds"] = {"temperature": 10, "pm25": 20, "smoke": 30, "leak": 30, "tank": 10}[spec.metric]
         if spec.metric == "temperature":
             entry.update(min=18.0, max=50.0, unit="C")
         elif spec.metric == "pm25":

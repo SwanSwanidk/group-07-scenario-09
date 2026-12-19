@@ -79,3 +79,87 @@ Document the prototype injection, raw and processed lookups, 390 px browser view
 - [GitHub Actions guide](GITHUB-ACTIONS.md), [PR workflow](.github/workflows/check-project.yml) and [merge workflow](.github/workflows/build-submission.yml)
 - [Device dependencies](requirements.txt), [API dependencies](backend-api/requirements.txt), [ingestion dependencies](ingestion/requirements.txt), [CI dependencies](requirements-ci.txt) and [baseline tests](tests/)
 - [Student validation](tools/validate.py) and [build, runtime and ZIP command](tools/project.py). The merge generates `evidence/run.yml`, `evidence/runtime.yml` and `evidence/tests.yml`.
+
+## S09 runbook (Group 7)
+
+Every S09 check below follows the same path as the component flow: simulator (Sensor clients) → private MQTT broker → Gateway → public MQTT broker → ingestion → PostgreSQL → Backend API → Frontend. Commands travel Frontend → Backend API → public broker → Gateway → private broker → Actuator clients, and state reports come back the same way.
+
+### Run ID, topics and client IDs
+
+Pick one run ID per attempt and use it in every terminal. The local stack uses `local` when `IOT_RUN_ID` is not set.
+
+```sh
+export IOT_RUN_ID="$(python -c 'import uuid; print(uuid.uuid4().hex)')"   # PowerShell: $env:IOT_RUN_ID = ...
+```
+
+| Topic | Publisher | Subscriber |
+| --- | --- | --- |
+| `128-354/s09/{run_id}/telemetry/TANK-01` | Gateway (`s09-{run_id}-gateway`) | ingestion (`s09-{run_id}-ingestion-1`) |
+| `128-354/s09/{run_id}/command/TANK-01` | Backend API (`s09-{run_id}-backend`) | Gateway |
+| `128-354/s09/{run_id}/state/TANK-01` | Gateway | Backend API |
+
+All S09 messages are UTF-8 JSON at QoS 1. With `compose.external.yaml` the public broker is `test.mosquitto.org:1883`.
+
+### Start and register TANK-01
+
+```sh
+docker compose down --volumes          # once after pulling S09 changes: init.sql runs only on a new database
+docker compose up --build --wait
+curl -X POST http://127.0.0.1:18000/api/v1/registrations -H 'Content-Type: application/json' -d '{"device_id":"TANK-01"}'
+```
+
+The Gateway admits TANK-01 a few seconds after registration (Device registration → Gateway activation shows Active).
+
+### Independent observer (keep it running in its own terminal)
+
+```sh
+# Local broker
+docker compose exec public-broker mosquitto_sub -h localhost -i "s09-${IOT_RUN_ID:-local}-observer" -q 1 -v -F '%I %t %p' -t "128-354/s09/${IOT_RUN_ID:-local}/#"
+# External broker
+mosquitto_sub -h test.mosquitto.org -p 1883 -i "s09-${IOT_RUN_ID}-observer" -q 1 -v -F '%I %t %p' -t "128-354/s09/${IOT_RUN_ID}/#"
+```
+
+Each line shows the receive time, topic and JSON payload, including `event_id`.
+
+### Inject a case through the simulator
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C20                       # case ID
+docker compose exec sensors python -m sensors.main inject S09-X20 --event-id s09-trace-01-r2   # fixture ID, rerun with a new event ID
+```
+
+The command prints the fixture, `event_id`, `device_id`, `run_id`, topic and whether the publish succeeded. The fixture `event_id` and `device_id` are preserved; `run_id` is set to the current run.
+
+### Read-only raw and SQL lookups by event ID
+
+```sh
+docker compose exec -e PGOPTIONS='-c default_transaction_read_only=on' postgres psql -U telemetry -d telemetry
+```
+
+```sql
+-- Raw row: accepted payload and receive timestamp (no row = not accepted)
+SELECT event_id, payload, received_at FROM s09_raw_events WHERE event_id = 's09-trace-01';
+-- SQL row: typed value, unit, rule status and timestamps
+SELECT source_event_id, sensor_field, numeric_value, unit, status, observed_at, processed_at
+FROM s09_processed_events WHERE source_event_id = 's09-trace-01';
+```
+
+API: `GET http://127.0.0.1:18000/api/v1/s09/events/s09-trace-01` returns the raw and SQL rows side by side; `GET /api/v1/s09/latest` returns the newest reading per field.
+
+### Phone view (390 px)
+
+Open `http://127.0.0.1:18080/?s09_event=s09-trace-01#oil`. In Chrome DevTools, turn on the device toolbar and set the width to 390 px. The **Oil tank TANK-01** section shows the same source event ID, value, unit and status as the SQL row. **Latest TANK-01 readings** refreshes every 5 seconds.
+
+### Reset one run only
+
+```sh
+docker compose exec postgres psql -U telemetry -d telemetry -c "SELECT s09_reset_run('${IOT_RUN_ID:-local}');"
+```
+
+This deletes the raw rows of that run and, with them, their SQL rows. Other runs and the baseline tables are untouched.
+
+### US-01 · AC-01 · S09-C20 / S09-X20
+
+1. Reset the run and check that `s09-trace-01` has no raw or SQL row.
+2. Start the observer, then run `inject S09-C20`.
+3. Expected: the observer shows one message on `.../telemetry/TANK-01` with `event_id` `s09-trace-01`; one raw row; one SQL row with `tank_level`, `900`, `L`, `inlet_closed`; the phone view shows the same ID, value, unit and `inlet_closed = true`.

@@ -12,4 +12,6 @@ COPY actuators ./actuators
 COPY sensors ./sensors
 COPY gateway ./gateway
 COPY environment ./environment
+# S09: the simulator's inject command reads the fixture matrix.
+COPY fixtures ./fixtures
 CMD ["python", "-m", "sensors.main"]

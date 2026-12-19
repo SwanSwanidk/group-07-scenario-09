@@ -8,3 +8,4 @@ dist/
 /evidence/run.yml
 /evidence/runtime.yml
 /evidence/tests.yml
+.DS_Store
