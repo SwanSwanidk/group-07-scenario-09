@@ -249,7 +249,7 @@ class ActuatorMqttTests(unittest.TestCase):
         for _ in range(2):
             self.adapter._on_connect(self.connection.client)
         self.assertEqual(self.reconnect.call_count, 2)
-        self.connection.client.subscribe.assert_called_with("my-house/gw/out", qos=1)
+        self.connection.client.subscribe.assert_any_call("my-house/gw/out", qos=1)
         self.adapter.stop()
         self.connection.stop.assert_called_once()
 
@@ -277,6 +277,136 @@ class ActuatorMqttTests(unittest.TestCase):
         result.wait_for_publish.assert_not_called()
         self.connection.connected.clear()
         self.assertFalse(self.adapter.publish({}, timeout=2))
+
+
+class S09CommandServiceTests(unittest.TestCase):
+    """US-02 (Aung): operator-only TANK-01 commands and correlated reports."""
+
+    TOKEN = "synthetic-operator-token-for-tests"
+
+    def setUp(self):
+        self.now = 100.0
+        self.registration = Mock()
+        self.rows = [{"device_id": device, "kind": "actuator", "activation": "active"}
+                     for device in ("COOL-01", "INLET-01", "PUMP-01", "SAFETY-01")]
+        self.registration.registrations.side_effect = lambda: {"registrations": self.rows}
+        self.transport = Transport()
+        self.transport.s09_published = []
+        self.transport.on_s09_rejected = None
+        self.transport.publish_s09 = lambda payload, timeout: self.transport.s09_published.append(payload) or True
+        from app.demo_identity import S09OperatorIdentity
+        self.service = ActuatorService(self.registration, self.transport, clock=lambda: self.now,
+                                       utcnow=lambda: datetime(2026, 1, 1, tzinfo=timezone.utc),
+                                       operators=S09OperatorIdentity(self.TOKEN))
+        self.auth = [f"Bearer {self.TOKEN}"]
+
+    def command(self, name="close inlet", auth=None):
+        return self.service.s09_command(self.auth if auth is None else auth, {"device_id": "TANK-01", "command": name})
+
+    def test_operator_command_is_published_on_the_scoped_topic_shape(self):
+        result = self.command()
+        self.assertEqual((result["state"], result["actuator_id"], result["requested_state"]), ("pending", "INLET-01", "closed"))
+        sent = self.transport.s09_published[0]
+        self.assertEqual(sent, {"event_id": result["command_id"], "command_id": result["command_id"], "run_id": "local",
+                                "device_id": "TANK-01", "command": "close inlet", "role": "operator",
+                                "issued_at": "2026-01-01T00:00:00Z"})
+        self.assertEqual(self.transport.published, [])
+
+    def test_missing_wrong_or_unconfigured_token_is_refused(self):
+        for auth in ([], ["Bearer wrong"], [f"Basic {self.TOKEN}"], [f"Bearer {self.TOKEN}"] * 2):
+            with self.subTest(auth=auth), self.assertRaises(ActuatorError) as raised:
+                self.command(auth=auth)
+            self.assertEqual(raised.exception.status, 401)
+        from app.demo_identity import S09OperatorIdentity
+        self.service.operators = S09OperatorIdentity("")
+        with self.assertRaises(ActuatorError) as raised:
+            self.command()
+        self.assertEqual(raised.exception.status, 503)
+        self.assertEqual(self.transport.s09_published, [])
+
+    def test_unknown_command_and_home_route_for_safety_actuator_are_refused(self):
+        with self.assertRaises(ActuatorError) as raised:
+            self.command("open everything")
+        self.assertEqual(raised.exception.status, 400)
+        with self.assertRaises(ActuatorError) as raised:
+            self.service.command("INLET-01", {"command": "set_power", "value": True})
+        self.assertEqual(raised.exception.status, 403)
+
+    def test_matching_report_marks_command_observed_and_rejection_stops_waiting(self):
+        result = self.command()
+        self.service.receive(dict(type="status", device_id="INLET-01", value=True, sequence=1,
+                                  report_id=str(uuid4()), session_id=str(uuid4()),
+                                  command_id=result["command_id"], environment_sync="synced"))
+        inlet = next(a for a in self.service.actuators()["actuators"] if a["device_id"] == "INLET-01")
+        self.assertEqual((inlet["command"]["state"], inlet["observed"]["value"]), ("observed", True))
+        cool = self.command("cool")
+        self.transport.on_s09_rejected({"type": "command_rejected", "command_id": cool["command_id"], "reason": "test"})
+        state = next(a for a in self.service.actuators()["actuators"] if a["device_id"] == "COOL-01")
+        self.assertEqual(state["command"]["state"], "rejected")
+
+
+class S09ActuatorMqttTests(ActuatorMqttTests):
+    """US-02 (Aung): backend publishes commands and reads state on S09 topics."""
+
+    def test_s09_topics_and_client_id(self):
+        self.assertEqual(self.factory.call_args.args[0], "s09-local-backend")
+        self.adapter._on_connect(self.connection.client)
+        self.connection.client.subscribe.assert_any_call("128-354/s09/local/state/+", qos=1)
+        result = self.connection.client.publish.return_value
+        result.rc, result.is_published.return_value = 0, True
+        self.assertTrue(self.adapter.publish_s09({"command": "cool"}, timeout=2))
+        self.assertEqual(self.connection.client.publish.call_args.args[0], "128-354/s09/local/command/TANK-01")
+
+    def test_s09_state_becomes_status_and_rejection_is_forwarded(self):
+        state = {"type": "state", "actuator_id": "INLET-01", "value": True, "report_id": "r", "session_id": "s",
+                 "sequence": 1, "command_id": "c", "environment_sync": "synced", "state": "closed"}
+        self.adapter._on_message(None, self.message(state, topic="128-354/s09/local/state/TANK-01"))
+        self.status.assert_called_once_with({"type": "status", "device_id": "INLET-01", "value": True, "report_id": "r",
+                                             "session_id": "s", "sequence": 1, "command_id": "c",
+                                             "environment_sync": "synced"})
+        rejected = Mock()
+        self.adapter.on_s09_rejected = rejected
+        self.adapter._on_message(None, self.message({"type": "command_rejected", "command_id": "c"},
+                                                    topic="128-354/s09/local/state/TANK-01"))
+        rejected.assert_called_once()
+
+
+
+class S09TelemetryServiceTests(unittest.TestCase):
+    """US-01/US-03 (Aung): S09 read and operator write use cases."""
+
+    def setUp(self):
+        from app.services.telemetry_service import TelemetryService
+        self.repository = Mock()
+        self.repository.s09_record.return_value = "TX-RECEIPT-02 records receipt 100 L"
+        self.service = TelemetryService(self.repository)
+
+    def test_event_lookup_validates_the_id(self):
+        self.repository.s09_event.return_value = (None, None)
+        self.assertEqual(self.service.s09_event("s09-trace-01")["raw"], None)
+        for bad in ("", "a b", "x" * 101, "../etc"):
+            with self.assertRaises(ValueError):
+                self.service.s09_event(bad)
+
+    def test_alerts_count_and_transaction_filter(self):
+        self.repository.s09_discrepancies.return_value = [{"alert": True, "status": "TX-01 discrepancy alert: 10 L > 5 L"}]
+        result = self.service.s09_alerts("TX-01")
+        self.assertEqual((result["alerts"], result["transaction_id"]), (1, "TX-01"))
+        self.repository.s09_discrepancies.assert_called_with("local", "TX-01")
+        with self.assertRaises(ValueError):
+            self.service.s09_alerts("DROP TABLE")
+
+    def test_operator_movement_gets_a_new_event_id_and_role(self):
+        result = self.service.s09_record("operator", {"kind": "receipt", "transaction_id": "TX-RECEIPT-02", "volume_l": 100})
+        record = self.repository.s09_record.call_args.args[0]
+        self.assertEqual((record["event_id"], record["role"], record["device_id"], record["run_id"]),
+                         (result["event_id"], "operator", "TANK-01", "local"))
+        for bad in ({"kind": "receipt", "transaction_id": "TX-1", "volume_l": 0},
+                    {"kind": "receipt", "transaction_id": "ACME-1", "volume_l": 1},
+                    {"kind": "receipt", "transaction_id": "TX-1", "volume_l": True},
+                    {"kind": "receipt", "transaction_id": "TX-1", "volume_l": 1, "role": "admin"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.service.s09_record("operator", bad)
 
 
 if __name__ == "__main__":

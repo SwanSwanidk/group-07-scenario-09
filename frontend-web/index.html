@@ -1,6 +1,42 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Telemetry | IoT</title><link rel="stylesheet" href="/assets/styles/main.css"></head><body>
 <header><a class="logo" href="/">IoT <span>Lab</span></a><form action="/traces.html" role="search"><label for="search">Search traces by device</label><input id="search" name="device_id" placeholder="Device ID"><button>Search</button></form></header>
-<div class="layout"><nav aria-label="Features"><a class="active" href="/">Telemetry</a><a href="#registration">Device registration</a><a href="#personal-access">Personal access</a><a href="/traces.html">Traces</a><a href="/api/doc">API documentation</a></nav><main><div class="heading"><div><p class="eyebrow">IoT demonstration</p><h1>Telemetry</h1><p>Explore recent readings from the simulated sensors.</p></div><form id="controls"><label for="window">Time range</label><select id="window"><option value="5">Last 5 minutes</option><option value="10">Last 10 minutes</option></select><button>Refresh</button></form></div>
+<div class="layout"><nav aria-label="Features"><a class="active" href="/">Telemetry</a><a href="#oil">Oil tank</a><a href="#registration">Device registration</a><a href="#personal-access">Personal access</a><a href="/traces.html">Traces</a><a href="/api/doc">API documentation</a></nav><main><div class="heading"><div><p class="eyebrow">IoT demonstration</p><h1>Telemetry</h1><p>Explore recent readings from the simulated sensors.</p></div><form id="controls"><label for="window">Time range</label><select id="window"><option value="5">Last 5 minutes</option><option value="10">Last 10 minutes</option></select><button>Refresh</button></form></div>
+<section id="oil" aria-labelledby="oil-title">
+  <h2 id="oil-title">Oil tank TANK-01</h2>
+  <p class="notice">Synthetic depot data only. Run <code id="oil-run">checking…</code></p>
+  <form id="oil-lookup" class="oil-form">
+    <div><label for="oil-event">Find a source event ID</label><input id="oil-event" name="event_id" required maxlength="100" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="s09-trace-01"></div>
+    <button type="submit">Find event</button>
+  </form>
+  <div id="oil-event-result" role="status" aria-live="polite"></div>
+  <h3>Latest TANK-01 readings</h3>
+  <p id="oil-latest-error" role="alert"></p>
+  <div id="oil-latest" class="grid cards"></div>
+  <h3>TANK-01 controls</h3>
+  <p>Only an authorised operator can send these commands. "Accepted" means the command was published; the actuator's own report confirms the state.</p>
+  <div class="oil-form"><div><label for="oil-token">Operator token</label><input id="oil-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="oil-token-help"></div></div>
+  <p id="oil-token-help">The token stays in this page's memory only; it is not saved.</p>
+  <p id="oil-command-message" role="status" aria-live="polite"></p>
+  <div class="table-wrap"><table id="oil-actuators"><caption>TANK-01 actuators — refreshed every 2 seconds</caption><thead><tr><th scope="col">Actuator</th><th scope="col">Reported state</th><th scope="col">Latest command</th><th scope="col">Send</th></tr></thead><tbody id="oil-actuator-rows"></tbody></table></div>
+  <h3>Discrepancy alerts</h3>
+  <form id="oil-alert-lookup" class="oil-form">
+    <div><label for="oil-alert-tx">Find a transaction</label><input id="oil-alert-tx" required pattern="TX-[A-Z0-9\-]{1,40}" placeholder="TX-01" autocapitalize="characters" spellcheck="false"></div>
+    <button type="submit">Check transaction</button>
+  </form>
+  <div id="oil-alert-result" role="status" aria-live="polite"></div>
+  <p id="oil-alert-summary" role="status" aria-live="polite">Alerts: checking…</p>
+  <ul id="oil-alert-list" class="oil-alert-list"></ul>
+  <h3>Receipts, dispatches and balance</h3>
+  <p id="oil-balance" role="status" aria-live="polite">Balance: checking…</p>
+  <form id="oil-transaction" class="oil-form">
+    <div><label for="oil-tx-kind">Movement</label><select id="oil-tx-kind" required><option value="receipt">Receipt (oil in)</option><option value="dispatch">Dispatch (oil out)</option></select></div>
+    <div><label for="oil-tx-id">Transaction ID</label><input id="oil-tx-id" required pattern="TX-[A-Z0-9\-]{1,40}" placeholder="TX-RECEIPT-02" autocapitalize="characters" spellcheck="false"></div>
+    <div><label for="oil-tx-volume">Volume (L)</label><input id="oil-tx-volume" type="number" required min="0.1" max="1000000" step="0.1" inputmode="decimal"></div>
+    <button type="submit">Register movement</button>
+  </form>
+  <p id="oil-transaction-message" role="status" aria-live="polite"></p>
+  <div class="table-wrap"><table id="oil-transactions"><caption>Registered movements and checks (newest first)</caption><thead><tr><th scope="col">Source event ID</th><th scope="col">Record</th><th scope="col">Transaction</th><th scope="col">Volume</th><th scope="col">Status</th></tr></thead><tbody id="oil-transaction-rows"></tbody></table></div>
+</section>
 <section id="registration" aria-labelledby="registration-title">
   <h2 id="registration-title">Device registration</h2>
   <p>Choose a supported simulated device to save its registration. Registration lets the Gateway accept its readings or actuator status; it does not confirm a device connection.</p>
