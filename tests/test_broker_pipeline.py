@@ -85,7 +85,8 @@ class BrokerPipelineTests(unittest.TestCase):
         self.gateway._on_public_connect(self.public)
         private_topics = {call.args[0] for call in self.private.subscribe.call_args_list}
         self.assertEqual(private_topics, {f"my-house/gw/+/{metric}" for metric in ("temperature", "pm25", "smoke", "leak", "tank", "status")})
-        self.public.subscribe.assert_called_once_with("my-house/gw/in", qos=1)
+        self.assertEqual([call.args[0] for call in self.public.subscribe.call_args_list],
+                         ["my-house/gw/in", "128-354/s09/local/command/+"])
         self.gateway.start()
         self.gateway.stop()
         for _, _, mqtt in self.connections:
@@ -212,6 +213,47 @@ class S09GatewayTests(BrokerPipelineTests):
                 self.send_reading(payload, topic="my-house/gw/TANK-01/tank")
                 self.public.publish.assert_not_called()
 
+    def s09_command(self, **changes):
+        command = {"event_id": "11111111-1111-4111-8111-111111111111",
+                   "command_id": "11111111-1111-4111-8111-111111111111", "run_id": "local",
+                   "device_id": "TANK-01", "command": "close inlet", "role": "operator",
+                   "issued_at": "2026-12-16T10:00:00Z", **changes}
+        self.gateway._on_public_message(self.public, message("128-354/s09/local/command/TANK-01", command))
+
+    def test_s09_command_reaches_the_mapped_actuator(self):
+        for name, actuator, value in (("close inlet", "INLET-01", True), ("cool", "COOL-01", True),
+                                      ("increase pump speed", "PUMP-01", True),
+                                      ("close safety valve", "SAFETY-01", True)):
+            with self.subTest(command=name):
+                self.s09_command(command=name)
+                topic, body = self.private.publish.call_args.args[:2]
+                self.assertEqual(topic, f"my-house/gw/{actuator}/command")
+                self.assertEqual(json.loads(body), {"command": "set_power", "value": value,
+                                                    "command_id": "11111111-1111-4111-8111-111111111111"})
+
+    def test_s09_bad_command_is_rejected_on_the_state_topic(self):
+        for changes in ({"role": "viewer"}, {"command": "open everything"}, {"run_id": "other"},
+                        {"event_id": "22222222-2222-4222-8222-222222222222"}):
+            with self.subTest(changes=changes):
+                self.private.publish.reset_mock()
+                self.s09_command(**changes)
+                self.private.publish.assert_not_called()
+                topic, body = self.public.publish.call_args.args[:2]
+                self.assertEqual(topic, "128-354/s09/local/state/TANK-01")
+                self.assertEqual(json.loads(body)["type"], "command_rejected")
+
+    def test_s09_actuator_report_becomes_tank_state_with_command_id(self):
+        report = {"value": True, "report_id": "33333333-3333-4333-8333-333333333333",
+                  "session_id": "44444444-4444-4444-8444-444444444444", "sequence": 2,
+                  "command_id": "11111111-1111-4111-8111-111111111111", "environment_sync": "synced"}
+        self.send_reading(report, topic="my-house/gw/INLET-01/status")
+        topic, body = self.public.publish.call_args.args[:2]
+        state = json.loads(body)
+        self.assertEqual(topic, "128-354/s09/local/state/TANK-01")
+        self.assertEqual((state["type"], state["actuator_id"], state["state"], state["command_id"], state["event_id"]),
+                         ("state", "INLET-01", "closed", report["command_id"], report["report_id"]))
+        self.assertEqual(state["effect"], "tank level cannot increase")
+
     def test_s09_unregistered_tank_is_dropped(self):
         self.gateway.registration.admits.side_effect = lambda device_id: False
         self.send_reading(self.tank, topic="my-house/gw/TANK-01/tank")
@@ -267,6 +309,18 @@ class S09IngestionTests(unittest.TestCase):
                 self.deliver(payload)
                 self.assertIn('"rejected"', logs.output[0])
         self.assertEqual(getattr(self.store, "s09_raw", {}), {})
+
+    def test_us02_fixture_readings_and_interlock_are_accepted(self):
+        from sensors.main import fixture_payload, load_fixtures
+        cases = load_fixtures()
+        for fixture in ("S09-X01", "S09-X02", "S09-X03", "S09-X04", "S09-X09"):
+            with self.subTest(fixture=fixture):
+                _, payload = fixture_payload(cases, fixture)
+                self.deliver(payload)
+                self.assertIn(payload["event_id"], self.store.s09_sql)
+        with self.assertLogs(level="WARNING"):
+            self.deliver({**payload, "event_id": "s09-x09-bad", "pressure_kpa": "310"})
+        self.assertNotIn("s09-x09-bad", self.store.s09_raw)
 
     def test_reading_on_another_device_topic_is_rejected(self):
         with self.assertLogs(level="WARNING"):

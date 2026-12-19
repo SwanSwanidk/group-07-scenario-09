@@ -4,7 +4,11 @@ from collections import deque
 from threading import RLock
 import time
 from uuid import uuid4
-from app.entities.actuator import ActuatorError, command_request, public_status
+import logging
+from configurations.constants import S09_RUN_ID
+from configurations.device_registry import S09_COMMANDS, S09_STATE_LABELS, S09_TANK_ID
+from app.demo_identity import S09OperatorIdentity
+from app.entities.actuator import ActuatorError, command_request, public_status, s09_command_request
 from app.entities.actuator_transport_port import ActuatorTransportPort
 
 
@@ -12,8 +16,11 @@ class ActuatorService:
     REPORT_HISTORY_LIMIT = 256
 
     def __init__(self, registrations, transport: ActuatorTransportPort, clock=time.monotonic,
-                 utcnow=lambda: datetime.now(timezone.utc)):
+                 utcnow=lambda: datetime.now(timezone.utc), operators=None):
         self.registrations, self.transport = registrations, transport
+        self.operators = operators if operators is not None else S09OperatorIdentity()
+        if hasattr(transport, "on_s09_rejected"):
+            transport.on_s09_rejected = self.s09_rejected
         self.clock, self.utcnow = clock, utcnow
         self._lock = RLock()
         self._observed, self._commands = {}, {}
@@ -42,6 +49,11 @@ class ActuatorService:
 
     def command(self, device_id, payload):
         value = command_request(device_id, payload)
+        return self._issue(device_id, value, lambda command_id: self.transport.publish(
+            dict(device_id=device_id, command="set_power", value=value, command_id=command_id), timeout=2))
+
+    def _issue(self, device_id, value, publish, extra=None):
+        """Record a pending command, then publish it (shared by home and S09)."""
         registered = self._registered().get(device_id)
         if registered is None:
             raise ActuatorError(409, "not_registered", "Register this actuator before issuing commands.")
@@ -53,12 +65,11 @@ class ActuatorService:
                 raise ActuatorError(409, "command_pending", "A command is already pending for this actuator.")
             command_id = str(uuid4())
             command = dict(command_id=command_id, value=value, state="pending",
-                           requested_at=self.utcnow(), monotonic=self.clock())
+                           requested_at=self.utcnow(), monotonic=self.clock(), **(extra or {}))
             # Record before publish; callbacks can confirm before PUBACK arrives.
             self._commands[device_id] = command
         try:
-            published = self.transport.publish(dict(device_id=device_id, command="set_power",
-                                                    value=value, command_id=command_id), timeout=2)
+            published = publish(command_id)
         except Exception:
             published = False
         if not published:
@@ -69,6 +80,36 @@ class ActuatorService:
                     command["state"] = "publication_failed"
                     raise ActuatorError(503, "publication_failed", "MQTT publication was not acknowledged.")
         return {"command_id": command_id, "state": "pending"}
+
+    # --- S09 Oil Registration (US-02, Aung) --------------------------------
+    def s09_command(self, authorization_headers, payload):
+        """Accept one authorised TANK-01 command; the actuator reports later."""
+        if not self.operators.configured:
+            raise ActuatorError(503, "service_unavailable", "Operator authorisation is not configured.")
+        role = self.operators.role(authorization_headers)
+        if role != "operator":
+            raise ActuatorError(401, "unauthenticated", "Operator authorisation is required.")
+        name = s09_command_request(payload)
+        actuator_id, value = S09_COMMANDS[name]
+        issued_at = self.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        result = self._issue(actuator_id, value, lambda command_id: self.transport.publish_s09(
+            dict(event_id=command_id, command_id=command_id, run_id=S09_RUN_ID, device_id=S09_TANK_ID,
+                 command=name, role=role, issued_at=issued_at), timeout=2),
+            extra=dict(name=name, role=role))
+        # Accountable: who (role), what and which command_id. Never the token.
+        logging.info("S09 command accepted command_id=%s command=%s actuator=%s role=%s",
+                     result["command_id"], name, actuator_id, role)
+        return dict(result, event_id=result["command_id"], device_id=S09_TANK_ID, actuator_id=actuator_id,
+                    command=name, requested_state=S09_STATE_LABELS[actuator_id][value])
+
+    def s09_rejected(self, payload):
+        """The Gateway refused a command: stop waiting for a report."""
+        command_id = payload.get("command_id") if type(payload) is dict else None
+        with self._lock:
+            for command in self._commands.values():
+                if command["command_id"] == command_id and command["state"] == "pending":
+                    command["state"] = "rejected"
+                    command["reason"] = str(payload.get("reason", ""))[:200]
 
     def receive(self, payload):
         device_id, report = public_status(payload)

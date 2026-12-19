@@ -97,7 +97,7 @@ CREATE TABLE s09_processed_events (
     source_event_id TEXT PRIMARY KEY REFERENCES s09_raw_events (event_id) ON DELETE CASCADE,
     run_id          TEXT NOT NULL,
     device_id       TEXT NOT NULL,
-    record_kind     TEXT NOT NULL CHECK (record_kind IN ('reading')),
+    record_kind     TEXT NOT NULL CHECK (record_kind IN ('reading', 'interlock')),
     sensor_field    TEXT,
     numeric_value   NUMERIC,
     unit            TEXT,
@@ -121,6 +121,7 @@ DECLARE
     raw    s09_raw_events%ROWTYPE;
     p      JSONB;
     v      NUMERIC;
+    level  NUMERIC;
     result TEXT;
 BEGIN
     SELECT * INTO raw FROM s09_raw_events WHERE event_id = p_event_id;
@@ -151,6 +152,20 @@ BEGIN
              status, alert, observed_at)
         VALUES (raw.event_id, raw.run_id, raw.device_id, 'reading', p->>'sensor_field', v, p->>'unit',
                 result, result <> 'normal', (p->>'timestamp')::timestamptz);
+    ELSIF p ? 'pressure_kpa' AND p ? 'tank_level_l' THEN
+        -- US-02 S09-G05: pressure above 300 kPa or level at least 900 L closes valves.
+        v := (p->>'pressure_kpa')::numeric;
+        level := (p->>'tank_level_l')::numeric;
+        result := CASE
+            WHEN v > 300 AND level >= 900 THEN 'inlet and safety valves closed; flow 0 L/min'
+            WHEN v > 300 THEN 'safety valve closed; flow 0 L/min'
+            WHEN level >= 900 THEN 'inlet valve closed; tank level cannot increase'
+            ELSE 'no interlock: valves open'
+        END;
+        INSERT INTO s09_processed_events
+            (source_event_id, run_id, device_id, record_kind, numeric_value, unit, status, alert, observed_at)
+        VALUES (raw.event_id, raw.run_id, raw.device_id, 'interlock', v, 'kPa',
+                result, result <> 'no interlock: valves open', (p->>'timestamp')::timestamptz);
     ELSE
         RAISE EXCEPTION 's09_process: unsupported record for event %', p_event_id;
     END IF;

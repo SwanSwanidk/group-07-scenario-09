@@ -38,3 +38,5 @@ def s09_client_id(role: str) -> str:
 
 
 S09_TELEMETRY_FILTER = f"{S09_NAMESPACE}/telemetry/+"
+S09_COMMAND_FILTER = f"{S09_NAMESPACE}/command/+"
+S09_STATE_FILTER = f"{S09_NAMESPACE}/state/+"

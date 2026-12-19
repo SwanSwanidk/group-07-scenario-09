@@ -12,6 +12,12 @@
   <h3>Latest TANK-01 readings</h3>
   <p id="oil-latest-error" role="alert"></p>
   <div id="oil-latest" class="grid cards"></div>
+  <h3>TANK-01 controls</h3>
+  <p>Only an authorised operator can send these commands. "Accepted" means the command was published; the actuator's own report confirms the state.</p>
+  <div class="oil-form"><div><label for="oil-token">Operator token</label><input id="oil-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="oil-token-help"></div></div>
+  <p id="oil-token-help">The token stays in this page's memory only; it is not saved.</p>
+  <p id="oil-command-message" role="status" aria-live="polite"></p>
+  <div class="table-wrap"><table id="oil-actuators"><caption>TANK-01 actuators — refreshed every 2 seconds</caption><thead><tr><th scope="col">Actuator</th><th scope="col">Reported state</th><th scope="col">Latest command</th><th scope="col">Send</th></tr></thead><tbody id="oil-actuator-rows"></tbody></table></div>
 </section>
 <section id="registration" aria-labelledby="registration-title">
   <h2 id="registration-title">Device registration</h2>
