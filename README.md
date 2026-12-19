@@ -376,3 +376,17 @@ docker compose exec sensors python -m sensors.main inject S09-C25 --event-id s09
 Expected: the observer shows the message; the ingestion log has `"rejected"` with `tank_level must be between 0 and 1000 L` (or `value must be a finite number`); `s09_rejections` holds that reason; there is no raw row and no SQL row. The phone lookup shows the reason. The service keeps running (`docker compose ps`); a following valid inject (for example `inject S09-C20`) is processed normally.
 
 Limits: tank_level 0-1000 L, oil_temperature -20-120 deg C, flow_rate 0-200 L/min, pressure 0-1000 kPa. PostgreSQL enforces the same limits with CHECK constraints.
+
+### F-04 · AC-16 · S09-C26 (SQL read outage)
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C26
+curl -i http://127.0.0.1:18000/api/v1/s09/events/s09-failure-04     # 200, status inlet_closed
+docker compose stop postgres                                         # trigger: SQL reads stop
+curl -i http://127.0.0.1:18000/api/v1/s09/events/s09-failure-04     # 503
+docker compose ps
+docker compose start postgres && docker compose up --wait            # recovery
+curl -i http://127.0.0.1:18000/api/v1/s09/events/s09-failure-04     # 200 again, same event
+```
+
+Expected during the outage: HTTP 503 with exactly `{"error":{"code":"service_unavailable","message":"Telemetry data is temporarily unavailable."}}`, with no host names, SQL text or credentials; the phone lookup shows "HTTP 503 — … The stored event is not lost". After restart the same `s09-failure-04` row is returned, because the data lives in the `postgres_data` volume. Do not inject other events during the outage: ingestion cannot write raw rows while PostgreSQL is stopped and will log `raw_write_failed`.
