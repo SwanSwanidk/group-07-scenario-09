@@ -337,3 +337,29 @@ Expected: the observer shows two messages with `event_id` `s09-failure-01`; exac
 SELECT event_id, duplicate_count, last_duplicate_at FROM s09_raw_events WHERE event_id = 's09-failure-01';
 SELECT count(*) FROM s09_processed_events WHERE source_event_id = 's09-failure-01';   -- expect 1
 ```
+
+### F-02 · AC-14 · S09-C24 (one SQL write failure, then a fresh event)
+
+```sh
+P="docker compose exec postgres psql -U telemetry -d telemetry -c"
+$P "INSERT INTO s09_write_faults (event_id) VALUES ('s09-failure-02');"              # 1. inject the write fault
+docker compose exec sensors python -m sensors.main inject S09-C24                   # 2. failed ID
+$P "DELETE FROM s09_write_faults WHERE event_id = 's09-failure-02';"                 # 3. restore writes
+docker compose exec sensors python -m sensors.main inject S09-C24 --event-id s09-failure-02-fresh --set timestamp=2026-11-25T12:24:01Z   # 4. fresh ID
+```
+
+Expected: ingestion logs `"sql_write_failed"` for `s09-failure-02` with `missed unless explicitly replayed`. After step 3, `s09-failure-02` still has a raw row and **no** SQL row, so record it as **missed**. `s09-failure-02-fresh` has one raw and one SQL row. Nothing retries on its own.
+
+```sql
+SELECT r.event_id, r.received_at, p.status
+FROM s09_raw_events r LEFT JOIN s09_processed_events p ON p.source_event_id = r.event_id
+WHERE r.event_id IN ('s09-failure-02', 's09-failure-02-fresh');
+```
+
+Only if you choose to recover it, run the documented replay and record that you did:
+
+```sh
+docker compose exec ingestion python main.py replay s09-failure-02
+```
+
+Reset for a rerun: delete any leftover fault row, `SELECT s09_reset_run('...')`, confirm both IDs are absent, then repeat steps 1 to 4.
