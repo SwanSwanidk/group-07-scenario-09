@@ -282,3 +282,27 @@ FROM s09_command_audit ORDER BY accepted_at DESC LIMIT 5;
 ```
 
 The audit row is written before the command is published; if PostgreSQL is unavailable the API answers 503 and nothing is sent. Tokens are never stored or logged.
+
+### US-06 · AC-12 · S09-C21 (rejected reading: where it failed)
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C21          # value "bad": rejected by ingestion
+docker compose exec sensors python -m sensors.main inject S09-C21 --raw --event-id s09-bad-02   # malformed JSON: rejected at the Gateway
+```
+
+Expected for `s09-bad-01`: the observer sees the message on `.../telemetry/TANK-01`; there is no raw row and no SQL row; `s09_rejections` and the phone lookup show `Rejected at ingestion validation: value must be a finite number`. For `s09-bad-02` the observer sees nothing, because the Gateway cannot read the JSON; its log has `rejected_at_gateway`.
+
+Where to look, in flow order:
+
+```sh
+docker compose logs gateway   | grep rejected_at_gateway     # private broker -> Gateway
+docker compose logs ingestion | grep '"s09"'                 # validated / rejected / processed / duplicate / sql_write_failed
+```
+
+```sql
+SELECT event_id, stage, reason, rejected_at FROM s09_rejections WHERE event_id = 's09-bad-01';
+SELECT count(*) FROM s09_raw_events WHERE event_id = 's09-bad-01';            -- expect 0
+SELECT count(*) FROM s09_processed_events WHERE source_event_id = 's09-bad-01'; -- expect 0
+```
+
+Rejections store the reason only, never the rejected payload.
