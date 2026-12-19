@@ -163,3 +163,59 @@ This deletes the raw rows of that run and, with them, their SQL rows. Other runs
 1. Reset the run and check that `s09-trace-01` has no raw or SQL row.
 2. Start the observer, then run `inject S09-C20`.
 3. Expected: the observer shows one message on `.../telemetry/TANK-01` with `event_id` `s09-trace-01`; one raw row; one SQL row with `tank_level`, `900`, `L`, `inlet_closed`; the phone view shows the same ID, value, unit and `inlet_closed = true`.
+
+### Operator token (command permission)
+
+Only the **operator** role may send TANK-01 commands. Create a git-ignored `.env` file once; Compose reads it automatically:
+
+```sh
+printf 'S09_OPERATOR_TOKEN=%s\n' "$(python -c 'import secrets; print(secrets.token_urlsafe(24))')" > .env
+docker compose up --build --wait
+```
+
+Never commit `.env`, paste the token into evidence, or put it in MQTT payloads. Without a token the API answers 503; a missing or wrong token gets 401. The old ON/OFF route refuses the four safety actuators with 403.
+
+Register the actuators once (or use Device registration in the dashboard):
+
+```sh
+for id in INLET-01 COOL-01 PUMP-01 SAFETY-01; do
+  curl -s -X POST http://127.0.0.1:18000/api/v1/registrations -H 'Content-Type: application/json' -d "{\"device_id\":\"$id\"}"; echo
+done
+```
+
+### Send a command and read the reported state
+
+```sh
+TOKEN=$(sed -n 's/^S09_OPERATOR_TOKEN=//p' .env)
+curl -s -X POST http://127.0.0.1:18000/api/v1/s09/commands -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"device_id":"TANK-01","command":"close inlet"}'
+```
+
+The API answers `202` with `command_id`, `actuator_id` and `requested_state`. That is acceptance only. The observer then shows two separate messages:
+
+| Topic | Payload (main fields) |
+| --- | --- |
+| `.../command/TANK-01` | `event_id` = `command_id`, `run_id`, `device_id`, `command`, `role: operator`, `issued_at` |
+| `.../state/TANK-01` | `type: state`, `event_id` (report ID), `actuator_id`, `state` (closed/on/high/closed), `value`, `command_id` (same as the command), `effect`, `environment_sync`, `timestamp` |
+
+A refused command appears on the state topic as `type: command_rejected` with a `reason`. Commands: `close inlet` / `open inlet`, `cool` / `stop cooling`, `increase pump speed` / `normal pump speed`, `close safety valve` / `open safety valve`.
+
+Timeouts: a command stays pending for at most 10 s, then shows "timed out"; a reported state is "fresh" for 15 s; Gateway registration admission lasts 6 s between polls; the API waits 2 s for broker acknowledgement.
+
+### US-02 · AC-02 to AC-06
+
+| AC | Inject | Command | Expected report | Expected effect (next TANK-01 reading) |
+| --- | --- | --- | --- | --- |
+| AC-02 S09-C01 | `inject S09-C01` | `close inlet` | INLET-01 `closed` | `tank_level` stops rising |
+| AC-03 S09-C02 | `inject S09-C02` | `cool` | COOL-01 `on` | `oil_temperature` 42 → 40 deg C |
+| AC-04 S09-C03 | `inject S09-C03` | `increase pump speed` | PUMP-01 `high` | `flow_rate` 15 → 20 L/min |
+| AC-05 S09-C04 | `inject S09-C04` | `close safety valve` | SAFETY-01 `closed` | `flow_rate` → 0 L/min |
+| AC-06 S09-C09 | `inject S09-C09` | `close inlet` and `close safety valve` | both `closed` | SQL status `inlet and safety valves closed; flow 0 L/min` |
+
+Adjacent boundaries for AC-06 (reset the run first, then inject with your own event IDs):
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-X09 --event-id s09-rule-09-b1 --set pressure_kpa=300 --set tank_level_l=899
+```
+
+The SQL rule gives `safety valve closed; flow 0 L/min` for 310/899, `inlet valve closed; tank level cannot increase` for 300/900 and `no interlock: valves open` for 300/899.

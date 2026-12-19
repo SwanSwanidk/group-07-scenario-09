@@ -114,6 +114,8 @@ services:
       PUBLIC_MQTT_HOST: public-broker
       PUBLIC_MQTT_PORT: "1883"
       S09_RUN_ID: ${IOT_RUN_ID:-local}
+      # Operator token comes from the git-ignored .env file; empty = commands refused (503).
+      S09_OPERATOR_TOKEN: ${S09_OPERATOR_TOKEN:-}
     ports:
       - "127.0.0.1:${LESSON11_API_PORT:-18000}:8000"
     depends_on:
