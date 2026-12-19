@@ -3,7 +3,11 @@ export async function get(path, params = {}) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null));
   const response = await fetch(`/api/v1${path}${query.size ? `?${query}` : ''}`);
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.error?.message || `Request failed (${response.status}).`);
+  if (!response.ok) {
+    const failure = new Error(data?.error?.message || `Request failed (${response.status}).`);
+    failure.status = response.status;  // F-04: lets the S09 view name a 503 outage
+    throw failure;
+  }
   return data;
 }
 /** Fetch every page in a fixed history window before rendering. */
