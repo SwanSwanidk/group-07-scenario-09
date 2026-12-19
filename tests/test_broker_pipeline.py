@@ -46,6 +46,9 @@ class MemoryStore:
         raws[raw["event_id"]] = (raw, topic)
         return True
 
+    def s09_record_rejection(self, event_id, run_id, device_id, reason):
+        self.__dict__.setdefault("s09_rejections", []).append((event_id, reason))
+
     def s09_process(self, event_id):
         self.__dict__.setdefault("s09_sql", {})[event_id] = self.s09_raw[event_id][0]
         return "processed"
@@ -315,6 +318,15 @@ class S09IngestionTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertLogs(level="WARNING") as logs:
                 self.deliver(payload)
                 self.assertIn('"rejected"', logs.output[0])
+        self.assertEqual(getattr(self.store, "s09_raw", {}), {})
+        self.assertEqual(len(self.store.s09_rejections), len(cases))
+
+    def test_us06_x21_rejection_reason_is_recorded_without_rows(self):
+        from sensors.main import fixture_payload, load_fixtures
+        _, payload = fixture_payload(load_fixtures(), "S09-C21")
+        with self.assertLogs(level="WARNING"):
+            self.deliver(payload)
+        self.assertEqual(self.store.s09_rejections, [("s09-bad-01", "value must be a finite number")])
         self.assertEqual(getattr(self.store, "s09_raw", {}), {})
 
     def test_us02_fixture_readings_and_interlock_are_accepted(self):
