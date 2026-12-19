@@ -248,3 +248,18 @@ SELECT * FROM s09_balance('local');
 ```
 
 Operators can also register a movement from the phone view (token required) or with `POST /api/v1/s09/transactions` and body `{"kind":"receipt","transaction_id":"TX-RECEIPT-02","volume_l":100}`. That path writes a raw row with `source = 'api'` and its SQL row in one transaction.
+
+### US-04 · AC-10 · S09-C08 (discrepancy alert)
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C08
+```
+
+Expected: SQL and browser status `TX-01 discrepancy alert: 10 L > 5 L` for source event `s09-rule-08`. In the phone view, **Discrepancy alerts** lists it, and **Find a transaction** with `TX-01` shows the same status. API: `GET /api/v1/s09/alerts?transaction_id=TX-01`.
+
+Adjacent boundary: `inject S09-C08 --event-id s09-rule-08-b1 --set metered_volume_l=95` gives `TX-01 within tolerance: 5 L <= 5 L` (no alert); `--set metered_volume_l=94.9` gives `TX-01 discrepancy alert: 5.1 L > 5 L`.
+
+```sql
+SELECT source_event_id, transaction_id, numeric_value AS difference_l, status, alert, observed_at
+FROM s09_processed_events WHERE record_kind = 'discrepancy' AND transaction_id = 'TX-01';
+```
