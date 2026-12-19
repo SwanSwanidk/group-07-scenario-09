@@ -219,3 +219,32 @@ docker compose exec sensors python -m sensors.main inject S09-X09 --event-id s09
 ```
 
 The SQL rule gives `safety valve closed; flow 0 L/min` for 310/899, `inlet valve closed; tank level cannot increase` for 300/900 and `no interlock: valves open` for 300/899.
+
+### US-03 · AC-07 to AC-09 (receipts, dispatches and balance)
+
+Reset the run first so the stored-transaction balance starts at the synthetic opening stock of 500 L (`s09_tank_settings`).
+
+| AC | Inject | Expected SQL/browser status |
+| --- | --- | --- |
+| AC-07 S09-C05 | `inject S09-C05` | `TX-RECEIPT-01 records receipt 100 L` |
+| AC-08 S09-C06 | `inject S09-C06` | `balance 550 L = 500 + 100 - 50 L` |
+| AC-09 S09-C07 | `inject S09-C07` | `TX-DISPATCH-01 records authorised dispatch 50 L` |
+
+After AC-07 and AC-09, **Receipts, dispatches and balance** in the phone view shows `Balance from stored movements: balance 550 L = 500 + 100 - 50 L`, the same figure as AC-08.
+
+Adjacent boundaries (new event IDs; reset between runs if you reuse transaction IDs):
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C05 --event-id s09-rule-05-b1 --set volume_l=0                 # rejected by ingestion: volume_l must be greater than 0
+docker compose exec sensors python -m sensors.main inject S09-C06 --event-id s09-rule-06-b1 --set dispatch_l=600             # balance 0 L = 500 + 100 - 600 L
+docker compose exec sensors python -m sensors.main inject S09-C07 --event-id s09-rule-07-b1 --set role=viewer --set transaction_id=TX-DISPATCH-02   # dispatch rejected: role viewer is not authorised
+docker compose exec sensors python -m sensors.main inject S09-C05 --event-id s09-rule-05-b2                                  # same TX-RECEIPT-01 again: rejected, not counted
+```
+
+```sql
+SELECT source_event_id, record_kind, transaction_id, numeric_value, unit, status, alert
+FROM s09_processed_events WHERE run_id = 'local' AND record_kind IN ('receipt', 'dispatch', 'balance');
+SELECT * FROM s09_balance('local');
+```
+
+Operators can also register a movement from the phone view (token required) or with `POST /api/v1/s09/transactions` and body `{"kind":"receipt","transaction_id":"TX-RECEIPT-02","volume_l":100}`. That path writes a raw row with `source = 'api'` and its SQL row in one transaction.
