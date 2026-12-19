@@ -11,6 +11,8 @@ ROOM_LAYOUT = MappingProxyType({
     "livingroom": ("t7", "pm7", "ac4"),
     "restroom_4": ("t8", "pm8"),
     "kitchen": ("t9", "pm9", "sm1", "sm2", "gl1", "gl2", "f1", "f2"),
+    # S09: the synthetic depot tank and its four actuators.
+    "tank_farm": ("TANK-01", "INLET-01", "COOL-01", "PUMP-01", "SAFETY-01"),
 })
 
 DEVICE_ROOMS = MappingProxyType({device: room for room, devices in ROOM_LAYOUT.items() for device in devices})

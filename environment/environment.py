@@ -10,8 +10,16 @@ from __future__ import annotations
 import time
 from threading import Lock
 
-from configurations.device_registry import DEVICE_REGISTRY
+from configurations.device_registry import DEVICE_REGISTRY, S09_TANK_ID
 from configurations.room_layout import ROOM_LAYOUT, DEVICE_ROOMS
+
+# S09 synthetic tank. Starting values put all four US-02 conditions in play:
+# level rises toward 900 L, temperature is above 40 deg C, flow is below
+# 20 L/min and pressure is above 300 kPa.
+TANK_CAPACITY_L = 1000.0
+TANK_FILL_STEP_L = 5.0          # added per tick while the inlet is open
+TANK_TICK_SECONDS = 10
+TANK_START = {"tank_level": 880.0, "oil_temperature": 42.0, "flow_rate": 15.0, "pressure": 310.0}
 
 
 class Environment:
@@ -50,6 +58,10 @@ class Environment:
 
         # Each sensor has its own time for the last completed tick.
         self._updated = {device_id: self._clock() for device_id in self._values}
+
+        # S09: the tank level is the only value that changes with time.
+        self._tank_level = TANK_START["tank_level"]
+        self._tank_updated = self._clock()
 
     def set_disposition(self, rooms: object) -> None:
         """Accept an idempotent copy of the complete fixed room mapping.
@@ -191,6 +203,9 @@ class Environment:
                 return
 
             now = self._clock()
+            if device_id == "INLET-01":
+                # Fill up to now with the old inlet state before switching.
+                self._advance_tank(now)
             room = self._device_room[device_id]
             previous = {}
             for sensor_id in self._rooms[room]:
@@ -203,7 +218,45 @@ class Environment:
                 if profile != self._profile(room, DEVICE_REGISTRY[sensor_id].metric):
                     self._updated[sensor_id] = now
 
-    def get_telemetry_value(self, device_id: str) -> float | int | bool:
+    def _engaged(self, actuator_id: str) -> bool:
+        """True only after the actuator reported its engaged state (US-02)."""
+
+        return self._states.get(actuator_id) is True
+
+    def _advance_tank(self, now: float) -> None:
+        """Apply completed ticks with the current inlet state (lock held).
+
+        B01: while INLET-01 is closed, the tank level cannot increase.
+        """
+
+        ticks = int(max(0, now - self._tank_updated) // TANK_TICK_SECONDS)
+        if not ticks:
+            return
+        self._tank_updated += ticks * TANK_TICK_SECONDS
+        if not self._engaged("INLET-01"):
+            self._tank_level = min(TANK_CAPACITY_L, self._tank_level + ticks * TANK_FILL_STEP_L)
+
+    def _tank_reading(self) -> dict:
+        """Return the four TANK-01 process values (called with the lock held)."""
+
+        self._advance_tank(self._clock())
+        # B02: cooling on lowers oil temperature by 2 deg C.
+        temperature = TANK_START["oil_temperature"] - (2.0 if self._engaged("COOL-01") else 0.0)
+        # B04 has priority over B03: a closed safety valve stops all transfer flow.
+        if self._engaged("SAFETY-01"):
+            flow = 0.0
+        elif self._engaged("PUMP-01"):
+            flow = 20.0
+        else:
+            flow = TANK_START["flow_rate"]
+        return {
+            "tank_level": round(self._tank_level, 1),
+            "oil_temperature": temperature,
+            "flow_rate": flow,
+            "pressure": TANK_START["pressure"],
+        }
+
+    def get_telemetry_value(self, device_id: str) -> float | int | bool | dict:
         """Return one sensor's latest calculated value for the HTTP route."""
 
         with self._lock:
@@ -212,6 +265,10 @@ class Environment:
 
             if device_id not in self._device_room:
                 raise ValueError("Disposition has not been set")
+
+            if device_id == S09_TANK_ID:
+                # One HTTP reading returns all four tank fields together.
+                return self._tank_reading()
 
             self._advance(device_id, self._clock())
             return self._values[device_id]
