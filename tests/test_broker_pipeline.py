@@ -38,6 +38,18 @@ class MemoryStore:
         self.events[event.event_id] = event
         return True
 
+    # S09 storage boundary (raw rows, then typed rows from s09_process).
+    def s09_accept_raw(self, raw, topic):
+        raws = self.__dict__.setdefault("s09_raw", {})
+        if raw["event_id"] in raws:
+            return False
+        raws[raw["event_id"]] = (raw, topic)
+        return True
+
+    def s09_process(self, event_id):
+        self.__dict__.setdefault("s09_sql", {})[event_id] = self.s09_raw[event_id][0]
+        return "processed"
+
 
 class BrokerPipelineTests(unittest.TestCase):
     def setUp(self):
@@ -204,6 +216,62 @@ class S09GatewayTests(BrokerPipelineTests):
         self.gateway.registration.admits.side_effect = lambda device_id: False
         self.send_reading(self.tank, topic="my-house/gw/TANK-01/tank")
         self.public.publish.assert_not_called()
+
+
+class S09IngestionTests(unittest.TestCase):
+    """US-01 (Zay): scoped subscription, validation, raw row then SQL row."""
+
+    TOPIC = "128-354/s09/local/telemetry/TANK-01"
+
+    def setUp(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.queue, self.store, self.transformer = Queue(), MemoryStore(), EventTransformer()
+            self.subscriber = Subscriber("public-broker", 1883, self.queue, self.store, self.transformer, 1, 1)
+        self.event = {"event_id": "s09-trace-01", "run_id": "local", "device_id": "TANK-01",
+                      "timestamp": "2026-11-25T12:01:00Z", "value": 900, "unit": "L",
+                      "sensor_field": "tank_level"}
+
+    def deliver(self, payload, topic=TOPIC):
+        body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.subscriber.on_message(None, None, SimpleNamespace(topic=topic, payload=body))
+        worker = Worker(self.queue, self.store, self.transformer)
+        while not self.queue.empty():
+            item = self.queue.get_nowait()
+            worker.process_s09(item[1], item[2])
+
+    def test_subscribes_to_scoped_telemetry_with_s09_client_id(self):
+        client = Mock()
+        self.subscriber.on_connect(client, None, None, SimpleNamespace(is_failure=False), None)
+        topics = [call.args[0] for call in client.subscribe.call_args_list]
+        self.assertIn("128-354/s09/local/telemetry/+", topics)
+
+    def test_valid_reading_gets_one_raw_and_one_sql_row(self):
+        self.deliver(self.event)
+        self.assertEqual(self.store.s09_raw["s09-trace-01"], (self.event, self.TOPIC))
+        self.assertIn("s09-trace-01", self.store.s09_sql)
+
+    def test_invalid_envelopes_get_no_rows(self):
+        cases = [
+            {**self.event, "value": "bad"},
+            {**self.event, "value": True},
+            {**self.event, "unit": "kPa"},
+            {**self.event, "sensor_field": "colour"},
+            {**self.event, "run_id": "other"},
+            {**self.event, "timestamp": 1793635200},
+            {k: v for k, v in self.event.items() if k != "value"},
+            b'{"event_id": "s09-nan", "value": NaN}',
+            b"not json",
+        ]
+        for payload in cases:
+            with self.subTest(payload=payload), self.assertLogs(level="WARNING") as logs:
+                self.deliver(payload)
+                self.assertIn('"rejected"', logs.output[0])
+        self.assertEqual(getattr(self.store, "s09_raw", {}), {})
+
+    def test_reading_on_another_device_topic_is_rejected(self):
+        with self.assertLogs(level="WARNING"):
+            self.deliver(self.event, topic="128-354/s09/local/telemetry/TANK-02")
+        self.assertEqual(getattr(self.store, "s09_raw", {}), {})
 
 
 if __name__ == "__main__":
