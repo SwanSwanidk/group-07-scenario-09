@@ -37,7 +37,8 @@ class ActuatorTests(unittest.TestCase):
 
     def test_six_clients_and_supported_own_types(self):
         devices = create_actuators(self.registration)
-        self.assertEqual([a.id for a in devices], ["ac1", "ac2", "ac3", "ac4", "f1", "f2"])
+        self.assertEqual([a.id for a in devices], ["ac1", "ac2", "ac3", "ac4", "f1", "f2",
+                                                   "COOL-01", "INLET-01", "PUMP-01", "SAFETY-01"])
         for cls, device_id in ((Actuator, "t1"), (AirConditioner, "f1"), (Fan, "ac1"), (Actuator, [])):
             with self.assertRaises(ValueError):
                 cls(device_id)
@@ -154,6 +155,72 @@ class ActuatorTests(unittest.TestCase):
             device.start.assert_called_once()
             device.tick.assert_called_once()
             device.stop.assert_called_once()
+
+
+
+class S09CommandToEffectTests(unittest.TestCase):
+    """US-05 (Sai): Gateway command -> actuator report -> Environment effect.
+
+    One command_id is followed through every device-side step.
+    """
+
+    COMMAND_ID = "55555555-5555-4555-8555-555555555555"
+
+    def setUp(self):
+        from environment.environment import Environment
+        from gateway.gateway import Gateway
+        self.now = 0
+        self.registration = RegistrationClient(acknowledge=False, clock=lambda: self.now,
+                                               fetch=Mock(return_value=snapshot("INLET-01", "TANK-01")))
+        self.registration.poll_once()
+        self.environment = Environment(clock=lambda: self.now)
+        connections = {}
+
+        def connection(client_id, *args, **kwargs):
+            mqtt = Mock()
+            mqtt.connected = threading.Event()
+            mqtt.connected.set()
+            mqtt.client.publish.return_value = SimpleNamespace(rc=0)
+            connections[client_id] = mqtt
+            return mqtt
+
+        for target in ("devices.actuator.MqttConnection", "gateway.gateway.MqttConnection"):
+            factory = patch(target, side_effect=connection)
+            factory.start()
+            self.addCleanup(factory.stop)
+        self.gateway = Gateway("gw", registration=self.registration)
+        self.actuator = Actuator("INLET-01", registration=self.registration, clock=lambda: self.now)
+        self.inlet_mqtt = connections["INLET-01"]
+
+    def test_close_inlet_is_reported_with_its_command_id_and_stops_the_level(self):
+        command = {"event_id": self.COMMAND_ID, "command_id": self.COMMAND_ID, "run_id": "local",
+                   "device_id": "TANK-01", "command": "close inlet", "role": "operator",
+                   "issued_at": "2026-12-16T10:00:00Z"}
+        # 1. Gateway turns the public command into a private actuator command.
+        self.gateway._on_public_message(None, SimpleNamespace(
+            topic="128-354/s09/local/command/TANK-01", payload=json.dumps(command).encode(), retain=False))
+        topic, body = self.gateway.private_mqtt.client.publish.call_args.args[:2]
+        # 2. The actuator applies it and reports with the same command_id.
+        self.actuator._on_message(None, SimpleNamespace(topic=topic, payload=body.encode(), retain=False))
+        report = json.loads(self.inlet_mqtt.client.publish.call_args.args[1])
+        self.assertEqual((report["value"], report["command_id"]), (True, self.COMMAND_ID))
+        # 3. Applied state goes to the Environment over HTTP (delivery worker).
+        value, revision = self.actuator.delivery_snapshot()
+        self.environment.set_actuator_state("INLET-01", value)
+        self.actuator.mark_environment_result(revision, True)
+        # 4. The Gateway relays the synced report as TANK-01 state.
+        synced = json.loads(self.inlet_mqtt.client.publish.call_args.args[1])
+        self.gateway._on_private_message(None, SimpleNamespace(
+            topic="my-house/gw/INLET-01/status", payload=json.dumps(synced).encode(), retain=False))
+        state_topic, state_body = self.gateway.public_mqtt.client.publish.call_args.args[:2]
+        state = json.loads(state_body)
+        self.assertEqual(state_topic, "128-354/s09/local/state/TANK-01")
+        self.assertEqual((state["state"], state["command_id"], state["environment_sync"]),
+                         ("closed", self.COMMAND_ID, "synced"))
+        # 5. Simulated effect: the level no longer rises.
+        level = self.environment.get_telemetry_value("TANK-01")["tank_level"]
+        self.now = 600
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01")["tank_level"], level)
 
 
 if __name__ == "__main__":
