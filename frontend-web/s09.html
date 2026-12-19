@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S09 Oil Registration | Group 7</title><link rel="stylesheet" href="/assets/styles/main.css"></head><body class="s09">
+<header><a class="logo" href="/s09.html">S09 <span>Oil Registration</span></a><p class="s09-run">Run <code id="oil-run">checking…</code> · synthetic depot data only</p></header>
+<div class="layout"><nav aria-label="Scenario 09"><a class="active" href="#overview">Tank overview</a><a href="#safety">TANK-01 controls</a><a href="#alerts">Discrepancy alerts</a><a href="#movements">Movements and balance</a><a href="#lookup">Event lookup</a><a href="#devices">Devices</a><a href="/api/doc">API documentation</a></nav>
+<main id="oil">
+<div class="heading"><div><p class="eyebrow">Group 7 · Scenario 09</p><h1>Depot tank TANK-01</h1><p>Readings, safety controls, receipts and dispatches, discrepancy alerts and event traces for one synthetic oil tank.</p></div></div>
+
+<section id="overview" aria-labelledby="overview-title">
+  <h2 id="overview-title">Tank overview</h2>
+  <p id="oil-latest-error" role="alert"></p>
+  <div class="s09-gauge" aria-labelledby="gauge-label">
+    <p id="gauge-label" class="eyebrow">Tank level (capacity 1000 L, inlet closes at 900 L)</p>
+    <div class="s09-gauge-track"><div id="gauge-fill" class="s09-gauge-fill"></div><div class="s09-gauge-mark" title="900 L"></div></div>
+    <p id="gauge-text">Waiting for a reading…</p>
+  </div>
+  <h3>Latest TANK-01 readings</h3>
+  <div id="oil-latest" class="grid cards"></div>
+</section>
+
+<section id="safety" aria-labelledby="safety-title">
+  <h2 id="safety-title">TANK-01 controls</h2>
+  <p>Only an authorised operator can send these commands. "Accepted" means the command was published; the actuator's own report confirms the state.</p>
+  <div class="oil-form"><div><label for="oil-token">Operator token</label><input id="oil-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="oil-token-help"></div></div>
+  <p id="oil-token-help" class="s09-help">The token stays in this page's memory only; it is not saved. Paste it again after reloading.</p>
+  <p id="oil-command-message" role="status" aria-live="polite"></p>
+  <div id="oil-command-result" role="status" aria-live="polite"></div>
+  <div class="table-wrap"><table id="oil-actuators"><caption>TANK-01 actuators — refreshed every 2 seconds</caption><thead><tr><th scope="col">Actuator</th><th scope="col">Reported state</th><th scope="col">Latest command</th><th scope="col">Send</th></tr></thead><tbody id="oil-actuator-rows"></tbody></table></div>
+</section>
+
+<section id="alerts" aria-labelledby="alerts-title">
+  <h2 id="alerts-title">Discrepancy alerts</h2>
+  <p id="oil-alert-summary" role="status" aria-live="polite">Alerts: checking…</p>
+  <ul id="oil-alert-list" class="oil-alert-list"></ul>
+  <form id="oil-alert-lookup" class="oil-form">
+    <div><label for="oil-alert-tx">Find a transaction</label><input id="oil-alert-tx" required pattern="TX-[A-Z0-9\-]{1,40}" placeholder="TX-01" autocapitalize="characters" spellcheck="false"></div>
+    <button type="submit">Check transaction</button>
+  </form>
+  <div id="oil-alert-result" role="status" aria-live="polite"></div>
+</section>
+
+<section id="movements" aria-labelledby="movements-title">
+  <h2 id="movements-title">Receipts, dispatches and balance</h2>
+  <p id="oil-balance" class="s09-balance" role="status" aria-live="polite">Balance: checking…</p>
+  <form id="oil-transaction" class="oil-form">
+    <div><label for="oil-tx-kind">Movement</label><select id="oil-tx-kind" required><option value="receipt">Receipt (oil in)</option><option value="dispatch">Dispatch (oil out)</option></select></div>
+    <div><label for="oil-tx-id">Transaction ID</label><input id="oil-tx-id" required pattern="TX-[A-Z0-9\-]{1,40}" placeholder="TX-RECEIPT-02" autocapitalize="characters" spellcheck="false"></div>
+    <div><label for="oil-tx-volume">Volume (L)</label><input id="oil-tx-volume" type="number" required min="0.1" max="1000000" step="0.1" inputmode="decimal"></div>
+    <button type="submit">Register movement</button>
+  </form>
+  <p class="s09-help">Uses the operator token from TANK-01 controls.</p>
+  <p id="oil-transaction-message" role="status" aria-live="polite"></p>
+  <div class="table-wrap"><table id="oil-transactions"><caption>Registered movements and checks (newest first)</caption><thead><tr><th scope="col">Source event ID</th><th scope="col">Record</th><th scope="col">Transaction</th><th scope="col">Volume</th><th scope="col">Status</th></tr></thead><tbody id="oil-transaction-rows"></tbody></table></div>
+</section>
+
+<section id="lookup" aria-labelledby="lookup-title">
+  <h2 id="lookup-title">Event lookup</h2>
+  <p>Find one source event ID in the raw store and the processed SQL table, or see where it was rejected.</p>
+  <form id="oil-lookup" class="oil-form">
+    <div><label for="oil-event">Find a source event ID</label><input id="oil-event" name="event" required maxlength="100" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="s09-trace-01"></div>
+    <button type="submit">Find event</button>
+  </form>
+  <div id="oil-event-result" role="status" aria-live="polite"></div>
+</section>
+
+<section id="devices" aria-labelledby="devices-title">
+  <h2 id="devices-title">S09 devices</h2>
+  <p>The Gateway accepts readings and reports only from registered devices. Registration does not confirm that a device is connected.</p>
+  <p id="s09-device-message" role="status" aria-live="polite"></p>
+  <div class="table-wrap"><table id="s09-devices"><caption>TANK-01 and its four actuators</caption><thead><tr><th scope="col">Device</th><th scope="col">Role</th><th scope="col">Registration</th><th scope="col">Action</th></tr></thead><tbody id="s09-device-rows"></tbody></table></div>
+</section>
+</main></div>
+<script type="module" src="/scripts/s09.js"></script>
+</body></html>
