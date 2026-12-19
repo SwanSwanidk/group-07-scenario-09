@@ -1,46 +1,49 @@
 {
   "requirement_id": "S09-R30",
-  "intended_user": "Authorised depot operator",
-  "activity": "Identify which transaction has a discrepancy between registered and metered dispatch volume",
-  "procedure": "Same operator, same printed task card (TANK-01 registered dispatch TX-01 100 L, metered 90 L, threshold 5 L) and same stopwatch. Start when the card is shown; stop when the operator states 'TX-01 has a 10 L discrepancy alert'. Baseline: paper register and meter sheet compared by hand. Prototype: phone view, Find a transaction with TX-01 after inject S09-C08.",
+  "intended_user": "Authorised oil depot operator",
+  "activity": "Identify a discrepancy between registered and metered dispatch",
+  "procedure": "Compare the manual calculation with the prototype transaction lookup for TX-01: registered volume 100 L, metered volume 90 L and threshold 5 L.",
   "evidence_refs": [
-    "README.md",
-    "fixtures/scenario-cases.yml"
+    "fixtures/scenario-cases.yml",
+    "README.md"
   ],
   "baseline": {
-    "value": 0,
+    "value": 8.5,
     "unit": "s",
-    "source": "TODO-OBSERVED: PLACEHOLDER, not measured. Replace value with the measured seconds and kind with measured.",
-    "kind": "simulated"
+    "source": "Stopwatch observation reported by Phone Myat Htut",
+    "kind": "measured"
   },
   "prototype": {
-    "value": 0,
+    "value": 12.8,
     "unit": "s",
-    "source": "TODO-OBSERVED: PLACEHOLDER, not measured. Replace value with the measured seconds and kind with measured.",
-    "kind": "simulated"
+    "source": "Stopwatch observation reported by Phone Myat Htut",
+    "kind": "measured"
   },
   "one_time_cost": {
     "value": null,
     "currency": "THB",
-    "source": "TODO-OBSERVED: record actual development hours per member; value stays null unless the hours are valued from a cited rate."
+    "source": "Actual development hours and valued setup costs not yet collected."
   },
   "annual_operating_cost": {
     "value": null,
     "currency": "THB",
-    "source": "No deployment chosen; local Docker stack and a public test broker only."
+    "source": "Deployment and operating costs not yet established."
   },
   "assumptions": [
-    "Correct answer in both runs: TX-01 has a 10 L discrepancy alert.",
-    "Identical start and stop rules for both runs."
+    "The correct answer is a 10 L discrepancy alert for TX-01.",
+    "The prototype took 4.3 seconds longer in the observed trial.",
+    "Task familiarity and browser navigation may influence the comparison.",
+    "A single observation is insufficient to establish general time savings."
   ],
-  "difference": 0,
+  "difference": 4.3,
   "annual_benefit": null,
   "annual_net_benefit": null,
   "simple_payback_years": null,
   "missing_inputs": [
-    "Measured baseline and prototype times (replace the placeholders)",
-    "Task frequency per year",
-    "Sourced labour cost per hour",
-    "Deployment and operating costs"
+    "Actual development hours",
+    "Labour cost basis",
+    "Task frequency",
+    "Deployment and operating costs",
+    "Additional comparable timing trials"
   ]
 }
