@@ -306,3 +306,17 @@ SELECT count(*) FROM s09_processed_events WHERE source_event_id = 's09-bad-01'; 
 ```
 
 Rejections store the reason only, never the rejected payload.
+
+### US-07 · AC-17 · S09-C30 (time saved on a routine check)
+
+Fixed task for both runs (S09-X30 baseline, S09-X31 prototype): *TANK-01 registered dispatch TX-01 is 100 L but metered dispatch is 90 L; threshold 5 L.* Correct answer: **TX-01 has a 10 L discrepancy alert.**
+
+Setup (prototype only): reset the run, then `inject S09-C08` so TX-01 exists in SQL. Use the same operator, the same printed task card and the same stopwatch for both runs.
+
+| Step | Baseline (manual) | Prototype |
+| --- | --- | --- |
+| Start | Stopwatch starts when the task card is shown | Same |
+| Work | Operator compares the paper register (100 L) with the meter sheet (90 L), subtracts and compares with 5 L | Operator opens the phone view, types `TX-01` in **Find a transaction** |
+| Stop | Operator states the correct answer | Operator reads `TX-01 discrepancy alert: 10 L > 5 L` aloud |
+
+Record both measured times in seconds and `difference = prototype - baseline` in `evidence/cost-benefit.yml` (schema `template/cost-benefit.schema.yml`, requirement `S09-R30`). Until both runs are done, the times and the difference stay `null`. Annual benefit, net benefit and payback stay `null` unless the team has a sourced task frequency and labour cost.
