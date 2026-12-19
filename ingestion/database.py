@@ -37,3 +37,31 @@ class Database:
             result = conn.execute(f"INSERT INTO telemetry_events ({columns}) VALUES ({placeholders}) ON CONFLICT (event_id) DO NOTHING", values)
             inserted = result.rowcount == 1
         return inserted
+
+    # --- S09 Oil Registration (US-01, Zay) ---------------------------------
+    def s09_accept_raw(self, raw, topic):
+        """Commit one accepted raw envelope; return False if the ID exists.
+
+        F-01: a repeated event_id only increments duplicate_count. The first
+        payload is kept, and no second SQL row is processed.
+        """
+        with self.pool.connection() as conn:
+            row = conn.execute("""INSERT INTO s09_raw_events (event_id, run_id, device_id, source, topic, payload)
+                VALUES (%s, %s, %s, 'mqtt', %s, %s)
+                ON CONFLICT (event_id) DO UPDATE
+                    SET duplicate_count = s09_raw_events.duplicate_count + 1,
+                        last_duplicate_at = clock_timestamp()
+                RETURNING (xmax = 0) AS inserted""",
+                (raw["event_id"], raw["run_id"], raw["device_id"], topic, Jsonb(raw))).fetchone()
+        return bool(row[0])
+
+    def s09_process(self, event_id):
+        """Ask PostgreSQL (Thein's s09_process) to write the typed row."""
+        with self.pool.connection() as conn:
+            return conn.execute("SELECT s09_process(%s)", (event_id,)).fetchone()[0]
+
+    def s09_record_rejection(self, event_id, run_id, device_id, reason):
+        """US-06: keep the rejection reason, never the rejected payload."""
+        with self.pool.connection() as conn:
+            conn.execute("INSERT INTO s09_rejections (event_id, run_id, device_id, stage, reason)"
+                         " VALUES (%s, %s, %s, 'ingestion_validation', %s)", (event_id, run_id, device_id, reason))
