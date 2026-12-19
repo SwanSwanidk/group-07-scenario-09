@@ -58,3 +58,23 @@ class TelemetryRepository:
             total = conn.execute("SELECT count(*) AS n FROM ingestion_trace_events" + where, args).fetchone()["n"]
             rows = conn.execute("SELECT trace_event_id, trace_id, event_id, stage, outcome, occurred_at, device_id, worker_name, duration_ms, error_type, error_message, details FROM ingestion_trace_events" + where + " ORDER BY occurred_at DESC, trace_event_id DESC LIMIT %s OFFSET %s", [*args, limit, offset]).fetchall()
         return rows, total
+
+    # --- S09 Oil Registration (US-01, Aung) --------------------------------
+    S09_PROCESSED_COLUMNS = ("source_event_id, run_id, device_id, record_kind, sensor_field, numeric_value, "
+                             "unit, transaction_id, status, alert, observed_at, processed_at")
+
+    def s09_event(self, event_id):
+        """Return the raw row and the typed row for one source event ID."""
+        with self._connection() as conn:
+            raw = conn.execute("SELECT event_id, run_id, device_id, source, topic, payload, received_at "
+                               "FROM s09_raw_events WHERE event_id = %s", (event_id,)).fetchone()
+            processed = conn.execute("SELECT " + self.S09_PROCESSED_COLUMNS + " FROM s09_processed_events "
+                                     "WHERE source_event_id = %s", (event_id,)).fetchone()
+        return raw, processed
+
+    def s09_latest(self, run_id):
+        """Newest processed reading for each TANK-01 field in this run."""
+        with self._connection() as conn:
+            return conn.execute("SELECT DISTINCT ON (sensor_field) " + self.S09_PROCESSED_COLUMNS +
+                                " FROM s09_processed_events WHERE run_id = %s AND record_kind = 'reading'"
+                                " ORDER BY sensor_field, processed_at DESC", (run_id,)).fetchall()

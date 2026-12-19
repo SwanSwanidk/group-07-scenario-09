@@ -23,10 +23,13 @@ class SubmissionContractTests(unittest.TestCase):
         group = load(ROOT / "template/group.example.yml")
         for name in [*group["paths"]["dependencies"], group["paths"]["compose"],
                      group["runtime"]["probe_fixture"], "fixtures/scenario-cases.yml",
-                     "mqtt_connection.py", "registration_client.py", "group.yml",
+                     "mqtt_connection.py", "registration_client.py",
                      "README.md", "SCENARIO.md", "RUBRIC.md", "STUDENT-GUIDE.md",
                      "AI-EVIDENCE.md", "GITHUB-ACTIONS.md"]:
             shutil.copy(ROOT / name, self.root / name)
+        # These checks use the synthetic example roster, which matches the example
+        # evidence records; the real Group 7 roster lives in ROOT/group.yml.
+        shutil.copy(ROOT / "template/group.example.yml", self.root / "group.yml")
         for stem in ("group-answer", "cost-benefit", "debugging", "run", "runtime", "tests"):
             self.copy_example(stem, f"evidence/{stem}.yml")
         for stem in ("ai-use", "individual-reflections"):

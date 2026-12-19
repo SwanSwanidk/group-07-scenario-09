@@ -1,0 +1,23 @@
+{
+  "student_id": "00000001",
+  "reflections": [
+    {
+      "topic": "Contribution",
+      "reflection": "Illustrative fixture contribution",
+      "evidence_refs": [
+        "fixtures/baseline-temperature.json"
+      ]
+    },
+    {
+      "topic": "AI verification",
+      "reflection": "Illustrative review of AI-01",
+      "evidence_refs": [
+        "fixtures/baseline-temperature.json"
+      ]
+    }
+  ],
+  "ai_entry_ids": [
+    "AI-01"
+  ],
+  "integrity_confirmation": true
+}

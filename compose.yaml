@@ -15,6 +15,7 @@ services:
       PUBLIC_MQTT_HOST: public-broker
       PUBLIC_MQTT_PORT: "1883"
       BACKEND_API_URL: http://backend:8000
+      S09_RUN_ID: ${IOT_RUN_ID:-local}
     depends_on:
       backend:
         condition: service_healthy
@@ -55,6 +56,7 @@ services:
       MQTT_HOST: gateway
       MQTT_PORT: "1883"
       ENVIRONMENT_URL: http://environment:8081
+      S09_RUN_ID: ${IOT_RUN_ID:-local}
     depends_on:
       gateway:
         condition: service_healthy
@@ -68,6 +70,7 @@ services:
       MQTT_PORT: "1883"
       BACKEND_API_URL: http://backend:8000
       ENVIRONMENT_URL: http://environment:8081
+      S09_RUN_ID: ${IOT_RUN_ID:-local}
     depends_on:
       gateway:
         condition: service_healthy
@@ -95,6 +98,7 @@ services:
       MQTT_HOST: public-broker
       MQTT_PORT: "1883"
       DATABASE_URL: postgresql://telemetry:telemetry@postgres:5432/telemetry
+      S09_RUN_ID: ${IOT_RUN_ID:-local}
     depends_on:
       public-broker:
         condition: service_healthy
@@ -109,6 +113,7 @@ services:
       DATABASE_URL: postgresql://telemetry:telemetry@postgres:5432/telemetry
       PUBLIC_MQTT_HOST: public-broker
       PUBLIC_MQTT_PORT: "1883"
+      S09_RUN_ID: ${IOT_RUN_ID:-local}
     ports:
       - "127.0.0.1:${LESSON11_API_PORT:-18000}:8000"
     depends_on:

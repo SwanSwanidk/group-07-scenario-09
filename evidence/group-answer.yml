@@ -1,0 +1,77 @@
+{
+  "architecture": "The Lesson 11 component flow is kept unchanged. Sensor clients (TankSensor TANK-01) read the four tank values from the Environment service over HTTP and publish one JSON envelope per field (event_id, run_id, device_id, timestamp, sensor_field, value, unit) to the private MQTT broker on my-house/gw/TANK-01/tank. The Gateway checks registration, identity and run scope and relays each envelope unchanged at QoS 1 to the public broker topic 128-354/s09/{run_id}/telemetry/TANK-01 (test.mosquitto.org:1883 with compose.external.yaml). Ingestion workers (client s09-{run_id}-ingestion-1) validate each envelope, commit the accepted JSON to s09_raw_events, and then call the PostgreSQL function s09_process(), which writes one typed row (value, unit, rule status, timestamps) to s09_processed_events keyed by the same event_id. The Backend API (FastAPI) reads these tables for the phone view (frontend-web, Oil tank TANK-01 section). Operator commands go Frontend -> Backend API (bearer operator token, audit row first) -> public broker 128-354/s09/{run_id}/command/TANK-01 -> Gateway -> private broker -> actuator clients INLET-01, COOL-01, PUMP-01 and SAFETY-01, which apply the state to the Environment over HTTP and report it. The Gateway publishes those reports as type state on 128-354/s09/{run_id}/state/TANK-01 with the original command_id, and the Backend correlates them with the accepted command.",
+  "requirements": [
+    {
+      "id": "US-01",
+      "implementation": "TANK-01 publishes tank_level, oil_temperature, flow_rate and pressure every 10 s; the fixture injector (python -m sensors.main inject S09-C20) publishes S09-X20 with event_id s09-trace-01 through the same path. Ingestion writes one raw row and one SQL row; s09_process gives inlet_closed for tank_level >= 900 L. GET /api/v1/s09/events/{event_id} and the phone view (/?s09_event=s09-trace-01#oil, 390 px) show the same event ID, value, unit and status.",
+      "evidence_refs": [
+        "README.md",
+        "database/init.sql",
+        "sensors/main.py",
+        "frontend-web/scripts/telemetry.js"
+      ]
+    },
+    {
+      "id": "US-02",
+      "implementation": "Four actuators map the fixture commands: close inlet -> INLET-01 closed, cool -> COOL-01 on, increase pump speed -> PUMP-01 high, close safety valve -> SAFETY-01 closed. The Environment applies the effects (level stops rising, temperature -2 deg C, flow 20 L/min, flow 0 L/min). Rule S09-G05 in s09_process covers the combined interlock (S09-X09) and its adjacent boundaries. Commands are accepted only through POST /api/v1/s09/commands with the operator token.",
+      "evidence_refs": [
+        "README.md",
+        "configurations/device_registry.py",
+        "environment/environment.py",
+        "gateway/gateway.py"
+      ]
+    },
+    {
+      "id": "US-03",
+      "implementation": "Receipts and dispatches (S09-X05, S09-X07) and the balance check (S09-X06) are processed by s09_process. A dispatch counts only with the operator role; a repeated transaction ID is recorded but not counted. s09_balance(run_id) computes the balance from stored movements and a synthetic 500 L opening stock. Operators can also register a movement through POST /api/v1/s09/transactions (raw row source api plus SQL row in one transaction).",
+      "evidence_refs": [
+        "README.md",
+        "database/init.sql",
+        "backend-api/app/services/telemetry_service.py"
+      ]
+    },
+    {
+      "id": "US-04",
+      "implementation": "Rule S09-G04 in s09_process compares registered and metered volume; a difference above the threshold gives 'TX-01 discrepancy alert: 10 L > 5 L', equal to the threshold gives 'within tolerance'. GET /api/v1/s09/alerts?transaction_id=TX-01 and the phone view's Find a transaction lookup show the alert with its source event ID.",
+      "evidence_refs": [
+        "README.md",
+        "database/init.sql",
+        "frontend-web/index.html"
+      ]
+    },
+    {
+      "id": "US-05",
+      "implementation": "Command acceptance and the device report are separate. The Backend writes an s09_command_audit row before publishing (no audit, no command), returns 202 with the command_id, and records the actuator's own state report (same command_id, report event ID) when it arrives. GET /api/v1/s09/commands/{command_id} shows acceptance, the report and the first process reading after the report.",
+      "evidence_refs": [
+        "README.md",
+        "backend-api/app/services/actuator_service.py",
+        "tests/test_actuators.py"
+      ]
+    },
+    {
+      "id": "US-06",
+      "implementation": "Invalid readings (S09-X21) are rejected before any raw row is written; ingestion logs the reason and stores it in s09_rejections without the payload. Malformed JSON sent with inject --raw is rejected at the Gateway (rejected_at_gateway log). The phone lookup for an event ID shows where it failed. Failure cases F-01 to F-04 are documented in evidence/debugging.yml.",
+      "evidence_refs": [
+        "README.md",
+        "ingestion/subscriber.py",
+        "evidence/debugging.yml"
+      ]
+    },
+    {
+      "id": "US-07",
+      "implementation": "The same operator answers the fixed TX-01 task (S09-X30 baseline by hand, S09-X31 prototype through Find a transaction) with the same stopwatch procedure. The measured times and their difference are recorded in evidence/cost-benefit.yml.",
+      "evidence_refs": [
+        "README.md",
+        "evidence/cost-benefit.yml"
+      ]
+    }
+  ],
+  "baseline_differences": "The starter's home devices, routes and tables are unchanged. Added: TANK-01 and four S09 actuators in the shared registry and a tank_farm room; a run-scoped S09 namespace and s09-{run_id}-{role} client IDs on the public broker; separate raw (s09_raw_events) and typed (s09_processed_events) storage keyed by a text event_id, with all rules in one SQL function; operator-only commands and movement registration; a command audit table; rejection, duplicate and write-fault handling; and an Oil tank section in the existing dashboard. The baseline unauthenticated ON/OFF route refuses the four safety actuators.",
+  "startup_refs": [
+    "README.md",
+    "compose.yaml",
+    "compose.external.yaml"
+  ],
+  "responsible_data_handling": "Collection: only synthetic TANK-01 values and synthetic TX- transaction IDs; no customer, company, financial or personal data in payloads, logs or SQL. Access: reads use the local API; commands and movement registration need the operator token, which lives only in a git-ignored .env file, is compared as a SHA-256 digest and is never logged, stored or sent over MQTT. The command audit records role, command and command_id, not the token. Rejections store the reason only, never the rejected payload. Retention: data stays in the postgres_data Docker volume of the local stack. Deletion: s09_reset_run(run_id) removes one synthetic run (raw and SQL rows, rejections, command audit); docker compose down --volumes removes everything. PDPA: no personal data is processed, so no data-subject request applies to S09 records; a real deployment would need a lawful basis, a named controller, per-person operator accounts and a retention period.",
+  "limitations": "test.mosquitto.org is public and anonymous: anyone who knows the run ID can publish; the Backend checks the operator token but the Gateway can only check the command's shape and role field. There is one shared operator token and no per-person identity. Pressure is constant at 310 kPa and effects are fixed simulated steps. A SQL write failure is not retried automatically; the documented replay command must be run. The phone view was checked in a desktop browser at 390 px, not on every phone."
+}

@@ -16,10 +16,21 @@ class TelemetryRoutes:
         self.router.add_api_route("/telemetry", self.history, methods=["GET"])
         self.router.add_api_route("/telemetry/latest", self.latest, methods=["GET"])
         self.router.add_api_route("/traces", self.traces, methods=["GET"])
+        # S09 Oil Registration (US-01).
+        self.router.add_api_route("/s09/events/{event_id}", self.s09_event, methods=["GET"])
+        self.router.add_api_route("/s09/latest", self.s09_latest, methods=["GET"])
 
     def health(self):
         """Check the API and its database."""
         return self.service.health()
+
+    def s09_event(self, event_id: str):
+        """Look up one S09 source event ID in raw and processed SQL."""
+        return self.service.s09_event(event_id)
+
+    def s09_latest(self):
+        """Latest processed TANK-01 reading for each field in this run."""
+        return self.service.s09_latest()
 
     def history(
         self,
