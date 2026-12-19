@@ -17,6 +17,76 @@ from registration_client import RegistrationClient
 from test_registration_sync import snapshot
 
 
+class S09TankEnvironmentTests(unittest.TestCase):
+    """US-01 (Sai): TANK-01 readings come from the Environment over HTTP."""
+
+    def setUp(self):
+        self.now = 0
+        self.environment = Environment(clock=lambda: self.now)
+
+    def test_tank_starts_with_all_four_fields(self):
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01"),
+                         {"tank_level": 880.0, "oil_temperature": 42.0, "flow_rate": 15.0, "pressure": 310.0})
+
+    def test_open_inlet_fills_five_litres_per_ten_seconds_up_to_capacity(self):
+        self.now = 39
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01")["tank_level"], 895.0)
+        self.now = 40
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01")["tank_level"], 900.0)
+        self.now = 10_000
+        self.assertEqual(self.environment.get_telemetry_value("TANK-01")["tank_level"], 1000.0)
+
+    def tank(self):
+        return self.environment.get_telemetry_value("TANK-01")
+
+    def test_b01_closed_inlet_stops_the_level_rising(self):
+        self.now = 40
+        self.environment.set_actuator_state("INLET-01", True)
+        self.now = 400
+        self.assertEqual(self.tank()["tank_level"], 900.0)
+        self.environment.set_actuator_state("INLET-01", False)
+        self.now = 410
+        self.assertEqual(self.tank()["tank_level"], 905.0)
+
+    def test_b02_to_b04_effects_follow_reported_actuator_state(self):
+        self.environment.set_actuator_state("COOL-01", True)
+        self.assertEqual(self.tank()["oil_temperature"], 40.0)
+        self.environment.set_actuator_state("PUMP-01", True)
+        self.assertEqual(self.tank()["flow_rate"], 20.0)
+        self.environment.set_actuator_state("SAFETY-01", True)
+        self.assertEqual(self.tank()["flow_rate"], 0.0)
+        self.environment.set_actuator_state("SAFETY-01", False)
+        self.assertEqual(self.tank()["flow_rate"], 20.0)
+        self.environment.set_actuator_state("COOL-01", False)
+        self.assertEqual(self.tank()["oil_temperature"], 42.0)
+
+    def test_injector_preserves_fixture_event_and_device_ids(self):
+        from sensors.main import fixture_payload, load_fixtures
+        cases = load_fixtures()
+        fixture_id, payload = fixture_payload(cases, "S09-C20")
+        self.assertEqual((fixture_id, payload["event_id"], payload["device_id"], payload["value"]),
+                         ("S09-X20", "s09-trace-01", "TANK-01", 900))
+        self.assertEqual(payload["run_id"], "local")
+        with self.assertRaises(ValueError):
+            fixture_payload(cases, "S09-X22")  # a command fixture is not telemetry
+
+    def test_raw_injection_is_not_json(self):
+        from sensors.main import malformed
+        text = malformed({"event_id": "s09-bad-01", "value": "bad"})
+        self.assertIn('"value": bad', text)
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(text)
+
+    def test_boundary_override_keeps_identity(self):
+        from sensors.main import apply_override
+        payload = {"event_id": "e", "value": 900}
+        apply_override(payload, "value=899")
+        apply_override(payload, "unit=L")
+        self.assertEqual(payload, {"event_id": "e", "value": 899, "unit": "L"})
+        with self.assertRaises(ValueError):
+            apply_override(payload, "event_id=other")
+
+
 class EnvironmentProfilesTests(unittest.TestCase):
     def setUp(self):
         self.now = 0
