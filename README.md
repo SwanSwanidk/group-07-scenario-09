@@ -320,3 +320,20 @@ Setup (prototype only): reset the run, then `inject S09-C08` so TX-01 exists in 
 | Stop | Operator states the correct answer | Operator reads `TX-01 discrepancy alert: 10 L > 5 L` aloud |
 
 Record both measured times in seconds and `difference = prototype - baseline` in `evidence/cost-benefit.yml` (schema `template/cost-benefit.schema.yml`, requirement `S09-R30`). Until both runs are done, the times and the difference stay `null`. Annual benefit, net benefit and payback stay `null` unless the team has a sourced task frequency and labour cost.
+
+## S09 failure investigations
+
+Before each one: reset the run, confirm the event ID has no raw or SQL row, start the observer. After each one: record the observer lines, the raw/SQL queries, `docker compose ps`, the API response and the post-recovery query in `evidence/debugging.yml`.
+
+### F-01 · AC-13 · S09-C23 (same event ID twice)
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C23 --repeat 2
+```
+
+Expected: the observer shows two messages with `event_id` `s09-failure-01`; exactly one raw row with `duplicate_count = 1`; exactly one SQL row (`tank_level`, 900 L, `inlet_closed`); the ingestion log has one `"processed"` and one `"duplicate"` line; the phone lookup shows "1 repeated delivery recorded and ignored".
+
+```sql
+SELECT event_id, duplicate_count, last_duplicate_at FROM s09_raw_events WHERE event_id = 's09-failure-01';
+SELECT count(*) FROM s09_processed_events WHERE source_event_id = 's09-failure-01';   -- expect 1
+```
