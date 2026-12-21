@@ -58,9 +58,11 @@ class Worker:
             status = self.store.s09_process(event_id)
         except Exception as exc:
             # Only the exception type is logged: database text can hold secrets.
+            # F-02: no automatic retry. The event stays missed in SQL unless the
+            # documented replay (python main.py replay <event_id>) is run.
             logging.error(json.dumps({"s09": "sql_write_failed", "event_id": event_id,
                                       "error_type": type(exc).__name__,
-                                      "result": "raw kept; processed row missing"}))
+                                      "result": "raw kept; SQL row missing; missed unless explicitly replayed"}))
             return
         logging.info(json.dumps({"s09": "processed", "event_id": event_id, "status": status}))
 

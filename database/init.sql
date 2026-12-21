@@ -121,6 +121,13 @@ CREATE TABLE s09_tank_settings (
 
 INSERT INTO s09_tank_settings (device_id, opening_l) VALUES ('TANK-01', 500);
 
+-- F-02: one documented SQL write fault per listed event_id. Insert a row to
+-- inject the failure; delete it to restore writes. Not run-scoped on purpose.
+CREATE TABLE s09_write_faults (
+    event_id   TEXT PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
 -- 900.0 -> '900', 12.50 -> '12.5': numbers inside status text.
 CREATE FUNCTION s09_num(value NUMERIC) RETURNS TEXT
 LANGUAGE sql IMMUTABLE AS $$ SELECT trim_scale(value)::text $$;
@@ -145,6 +152,11 @@ BEGIN
     SELECT status INTO result FROM s09_processed_events WHERE source_event_id = p_event_id;
     IF FOUND THEN
         RETURN result;
+    END IF;
+
+    -- F-02: injected SQL write failure for this event (raw row is already committed).
+    IF EXISTS (SELECT 1 FROM s09_write_faults WHERE event_id = p_event_id) THEN
+        RAISE EXCEPTION 's09_process: injected SQL write failure for event %', p_event_id;
     END IF;
 
     p := raw.payload;

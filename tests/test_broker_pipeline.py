@@ -335,6 +335,21 @@ class S09IngestionTests(unittest.TestCase):
         self.assertEqual((list(self.store.s09_raw), processed, self.store.s09_duplicates),
                          (["s09-failure-01"], ["s09-failure-01"], ["s09-failure-01"]))
 
+    def test_f02_write_failure_keeps_raw_and_does_not_retry(self):
+        from sensors.main import fixture_payload, load_fixtures
+        _, payload = fixture_payload(load_fixtures(), "S09-C24")
+        calls = []
+
+        def failing(event_id):
+            calls.append(event_id)
+            raise RuntimeError("injected SQL write failure")
+        self.store.s09_process = failing
+        with self.assertLogs(level="ERROR") as logs:
+            self.deliver(payload)
+        self.assertIn("missed unless explicitly replayed", logs.output[0])
+        self.assertIn("s09-failure-02", self.store.s09_raw)
+        self.assertEqual(calls, ["s09-failure-02"])  # exactly one attempt, no retry
+
     def test_us06_x21_rejection_reason_is_recorded_without_rows(self):
         from sensors.main import fixture_payload, load_fixtures
         _, payload = fixture_payload(load_fixtures(), "S09-C21")
