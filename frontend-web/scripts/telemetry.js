@@ -46,8 +46,9 @@ const oilStatus = status => OIL_STATUS[status] || status;
 const oilValue = row => row.numeric_value == null ? '' : `${row.numeric_value} ${row.unit ?? ''}`.trim();
 
 function oilEventView(data) {
-  const raw = data.raw, sql = data.processed;
-  if (!raw && !sql) return `<p><strong>${esc(data.event_id)}</strong>: no raw row and no SQL row in this database.</p>`;
+  const raw = data.raw, sql = data.processed, rejected = data.rejections || [];
+  const reasons = rejected.map(r => `<li>Rejected at ${esc(r.stage.replaceAll('_', ' '))}: ${esc(r.reason)} (${timeMarkup(r.rejected_at)})</li>`).join('');
+  if (!raw && !sql) return `<p><strong>${esc(data.event_id)}</strong>: no raw row and no SQL row in this database.</p>${reasons ? `<ul class="oil-alert-list oil-alert">${reasons}</ul>` : '<p>No rejection is recorded for this ID either. Check the Gateway log: the reading may not have reached ingestion.</p>'}`;
   const rows = [
     ['Source event ID', esc(data.event_id)],
     ['Raw row', raw ? `present — received ${timeMarkup(raw.received_at)} via ${esc(raw.source)}` : 'absent'],

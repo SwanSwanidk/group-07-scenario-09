@@ -74,6 +74,12 @@ def apply_override(payload: dict, item: str) -> None:
         payload[field] = text
 
 
+def malformed(payload: dict) -> str:
+    """Return the JSON text with the value replaced by a bare word: not JSON."""
+    text = json.dumps({**payload, "value": "__MALFORMED__"})
+    return text.replace('"__MALFORMED__"', "bad")
+
+
 def inject(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m sensors.main inject",
                                      description="Publish one S09 fixture through the private broker and Gateway.")
@@ -81,6 +87,8 @@ def inject(argv: list[str]) -> int:
     parser.add_argument("--event-id", help="replace the fixture event_id (for a rerun)")
     parser.add_argument("--set", action="append", default=[], metavar="FIELD=JSON",
                         help="override one field for a boundary test, e.g. --set value=899 (repeatable)")
+    parser.add_argument("--raw", action="store_true",
+                        help="US-06: send the fixture text with its value made unparseable (malformed JSON)")
     args = parser.parse_args(argv)
     fixture_id, payload = fixture_payload(load_fixtures(), args.target)
     if args.event_id:
@@ -94,7 +102,8 @@ def inject(argv: list[str]) -> int:
         if not sensor.connection.connected.wait(10):
             print(json.dumps({"fixture": fixture_id, "published": False, "error": "private broker unavailable"}))
             return 2
-        published = sensor.publish_payload(payload)
+        body = malformed(payload) if args.raw else payload
+        published = sensor.publish_payload(body)
         # Give QoS 1 time to complete before the process exits.
         time.sleep(1)
     finally:

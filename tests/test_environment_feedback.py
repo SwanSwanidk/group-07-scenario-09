@@ -70,6 +70,13 @@ class S09TankEnvironmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fixture_payload(cases, "S09-X22")  # a command fixture is not telemetry
 
+    def test_raw_injection_is_not_json(self):
+        from sensors.main import malformed
+        text = malformed({"event_id": "s09-bad-01", "value": "bad"})
+        self.assertIn('"value": bad', text)
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(text)
+
     def test_boundary_override_keeps_identity(self):
         from sensors.main import apply_override
         payload = {"event_id": "e", "value": 900}

@@ -48,9 +48,9 @@ class TelemetryService:
 
     def s09_event(self, event_id):
         """Raw row and SQL row side by side, so they can be compared by ID."""
-        raw, processed = self.repository.s09_event(self.s09_event_id(event_id))
+        raw, processed, rejections = self.repository.s09_event(self.s09_event_id(event_id))
         return dict(event_id=event_id, run_id=S09_RUN_ID, raw=raw, processed=processed,
-                    checked_at=datetime.now(timezone.utc))
+                    rejections=rejections, checked_at=datetime.now(timezone.utc))
 
     def s09_latest(self):
         return dict(run_id=S09_RUN_ID, items=self.repository.s09_latest(S09_RUN_ID),

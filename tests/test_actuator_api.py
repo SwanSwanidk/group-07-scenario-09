@@ -411,8 +411,11 @@ class S09TelemetryServiceTests(unittest.TestCase):
         self.service = TelemetryService(self.repository)
 
     def test_event_lookup_validates_the_id(self):
-        self.repository.s09_event.return_value = (None, None)
-        self.assertEqual(self.service.s09_event("s09-trace-01")["raw"], None)
+        self.repository.s09_event.return_value = (None, None, [{"stage": "ingestion_validation",
+                                                                "reason": "value must be a finite number"}])
+        result = self.service.s09_event("s09-bad-01")
+        self.assertEqual((result["raw"], result["processed"]), (None, None))
+        self.assertEqual(result["rejections"][0]["reason"], "value must be a finite number")
         for bad in ("", "a b", "x" * 101, "../etc"):
             with self.assertRaises(ValueError):
                 self.service.s09_event(bad)

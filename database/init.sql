@@ -223,6 +223,19 @@ BEGIN
 END
 $$;
 
+-- US-06: where a reading failed. Reason only (no payload); not a raw or SQL row.
+CREATE TABLE s09_rejections (
+    rejection_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    event_id     TEXT,
+    run_id       TEXT NOT NULL,
+    device_id    TEXT,
+    stage        TEXT NOT NULL CHECK (stage IN ('ingestion_validation')),
+    reason       TEXT NOT NULL,
+    rejected_at  TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX ix_s09_rejections_event ON s09_rejections (event_id, rejected_at);
+
 -- US-05: accountable command record. Acceptance and the actuator's own report
 -- are separate columns, correlated by command_id. No token is ever stored.
 CREATE TABLE s09_command_audit (
@@ -268,6 +281,7 @@ BEGIN
     DELETE FROM s09_raw_events WHERE run_id = p_run_id;
     GET DIAGNOSTICS removed = ROW_COUNT;
     DELETE FROM s09_command_audit WHERE run_id = p_run_id;
+    DELETE FROM s09_rejections WHERE run_id = p_run_id;
     RETURN removed;
 END
 $$;

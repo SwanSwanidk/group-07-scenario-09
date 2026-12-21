@@ -71,7 +71,10 @@ class TelemetryRepository:
                                "FROM s09_raw_events WHERE event_id = %s", (event_id,)).fetchone()
             processed = conn.execute("SELECT " + self.S09_PROCESSED_COLUMNS + " FROM s09_processed_events "
                                      "WHERE source_event_id = %s", (event_id,)).fetchone()
-        return raw, processed
+            # US-06: where the event failed, if it was rejected.
+            rejections = conn.execute("SELECT stage, reason, rejected_at FROM s09_rejections WHERE event_id = %s"
+                                      " ORDER BY rejected_at DESC LIMIT 10", (event_id,)).fetchall()
+        return raw, processed, rejections
 
     def s09_latest(self, run_id):
         """Newest processed reading for each TANK-01 field in this run."""

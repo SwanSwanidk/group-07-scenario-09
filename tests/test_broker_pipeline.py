@@ -46,6 +46,9 @@ class MemoryStore:
         raws[raw["event_id"]] = (raw, topic)
         return True
 
+    def s09_record_rejection(self, event_id, run_id, device_id, reason):
+        self.__dict__.setdefault("s09_rejections", []).append((event_id, reason))
+
     def s09_process(self, event_id):
         self.__dict__.setdefault("s09_sql", {})[event_id] = self.s09_raw[event_id][0]
         return "processed"
@@ -254,6 +257,13 @@ class S09GatewayTests(BrokerPipelineTests):
                          ("state", "INLET-01", "closed", report["command_id"], report["report_id"]))
         self.assertEqual(state["effect"], "tank level cannot increase")
 
+    def test_s09_malformed_json_is_logged_where_it_failed(self):
+        with self.assertLogs("gateway.gateway", level="WARNING") as logs:
+            self.gateway._on_private_message(self.private, SimpleNamespace(
+                topic="my-house/gw/TANK-01/tank", payload=b'{"event_id": "s09-bad-02", "value": bad}'))
+        self.assertIn("rejected_at_gateway", logs.output[0])
+        self.public.publish.assert_not_called()
+
     def test_s09_unregistered_tank_is_dropped(self):
         self.gateway.registration.admits.side_effect = lambda device_id: False
         self.send_reading(self.tank, topic="my-house/gw/TANK-01/tank")
@@ -308,6 +318,15 @@ class S09IngestionTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertLogs(level="WARNING") as logs:
                 self.deliver(payload)
                 self.assertIn('"rejected"', logs.output[0])
+        self.assertEqual(getattr(self.store, "s09_raw", {}), {})
+        self.assertEqual(len(self.store.s09_rejections), len(cases))
+
+    def test_us06_x21_rejection_reason_is_recorded_without_rows(self):
+        from sensors.main import fixture_payload, load_fixtures
+        _, payload = fixture_payload(load_fixtures(), "S09-C21")
+        with self.assertLogs(level="WARNING"):
+            self.deliver(payload)
+        self.assertEqual(self.store.s09_rejections, [("s09-bad-01", "value must be a finite number")])
         self.assertEqual(getattr(self.store, "s09_raw", {}), {})
 
     def test_us02_fixture_readings_and_interlock_are_accepted(self):

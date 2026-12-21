@@ -94,7 +94,12 @@ class Gateway:
             payload = json.loads(message.payload)
 
         except (UnicodeDecodeError, json.JSONDecodeError):
-            logger.warning("Invalid JSON on %s", message.topic)
+            if metric == "tank":
+                # US-06: say where an S09 reading failed (no event_id is readable).
+                logger.warning(json.dumps({"s09": "rejected_at_gateway", "device_id": device_id,
+                                           "reason": "payload is not valid UTF-8 JSON"}))
+            else:
+                logger.warning("Invalid JSON on %s", message.topic)
             return
 
         if metric == "tank" and device_id == S09_TANK_ID:
@@ -152,10 +157,12 @@ class Gateway:
         event_id = payload.get("event_id") if isinstance(payload, dict) else None
         if (not isinstance(payload, dict) or payload.get("device_id") != device_id
                 or type(event_id) is not str or not 0 < len(event_id) <= 100):
-            logger.warning("S09 message without device_id/event_id identity was dropped")
+            logger.warning(json.dumps({"s09": "rejected_at_gateway", "device_id": device_id,
+                                       "reason": "missing device_id/event_id identity"}))
             return
         if payload.get("run_id") != S09_RUN_ID:
-            logger.warning("S09 event_id=%s dropped: run_id is outside run %s", event_id, S09_RUN_ID)
+            logger.warning(json.dumps({"s09": "rejected_at_gateway", "event_id": event_id,
+                                       "reason": f"run_id is outside run {S09_RUN_ID}"}))
             return
         topic = s09_topic("telemetry", device_id)
         result = self.public_mqtt.client.publish(topic, json.dumps(payload), qos=1)

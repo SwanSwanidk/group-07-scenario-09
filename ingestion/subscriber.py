@@ -58,9 +58,15 @@ class Subscriber:
             logging.error(json.dumps({"s09": "queue_full", "event_id": raw["event_id"]}))
 
     def reject_s09(self, raw, device, exc):
-        """Log the reason; a rejected event gets no raw row and no SQL row."""
+        """Log and record the reason; a rejected event gets no raw row and no SQL row."""
         event_id = raw.get("event_id") if isinstance(raw, dict) and isinstance(raw.get("event_id"), str) else None
         logging.warning(json.dumps({"s09": "rejected", "event_id": event_id, "device_id": device, "reason": str(exc)}))
+        # US-06: the rejection log table says where and why; it is not a raw row.
+        try:
+            self.store.s09_record_rejection(event_id[:100] if event_id else None, self.s09_run_id,
+                                            device[:40], str(exc)[:200])
+        except Exception as error:
+            logging.error(json.dumps({"s09": "rejection_log_failed", "error_type": type(error).__name__}))
 
     def on_message(self, client, userdata, message):
         if message.topic.startswith(self.s09_prefix):

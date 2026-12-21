@@ -52,3 +52,9 @@ class Database:
         """Ask PostgreSQL (Thein's s09_process) to write the typed row."""
         with self.pool.connection() as conn:
             return conn.execute("SELECT s09_process(%s)", (event_id,)).fetchone()[0]
+
+    def s09_record_rejection(self, event_id, run_id, device_id, reason):
+        """US-06: keep the rejection reason, never the rejected payload."""
+        with self.pool.connection() as conn:
+            conn.execute("INSERT INTO s09_rejections (event_id, run_id, device_id, stage, reason)"
+                         " VALUES (%s, %s, %s, 'ingestion_validation', %s)", (event_id, run_id, device_id, reason))
