@@ -332,6 +332,35 @@ class S09CommandServiceTests(unittest.TestCase):
             self.service.command("INLET-01", {"command": "set_power", "value": True})
         self.assertEqual(raised.exception.status, 403)
 
+    def test_us05_audit_before_publish_report_and_result(self):
+        audit = Mock()
+        self.service.audit = audit
+        result = self.command()
+        record = audit.s09_audit_command.call_args.args[0]
+        self.assertEqual((record["command_id"], record["actuator_id"], record["requested_state"], record["role"]),
+                         (result["command_id"], "INLET-01", "closed", "operator"))
+        report_id = str(uuid4())
+        self.service.receive(dict(type="status", device_id="INLET-01", value=True, sequence=1, report_id=report_id,
+                                  session_id=str(uuid4()), command_id=result["command_id"], environment_sync="synced"))
+        audit.s09_audit_outcome.assert_called_once_with(result["command_id"], "observed", "closed", report_id)
+        audit.s09_command.return_value = dict(run_id="local", actuator_id="INLET-01", requested_state="closed",
+                                              reported_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        audit.s09_reading_after.return_value = {"numeric_value": 900}
+        view = self.service.s09_command_result(result["command_id"])
+        self.assertEqual((view["live_state"], view["expected_effect"], view["process_field"]),
+                         ("observed", "tank level cannot increase", "tank_level"))
+        with self.assertRaises(ActuatorError):
+            self.service.s09_command_result("not-a-uuid")
+
+    def test_us05_no_audit_means_no_command(self):
+        audit = Mock()
+        audit.s09_audit_command.side_effect = RuntimeError("database down")
+        self.service.audit = audit
+        with self.assertRaises(ActuatorError) as raised:
+            self.command()
+        self.assertEqual(raised.exception.status, 503)
+        self.assertEqual(self.transport.s09_published, [])
+
     def test_matching_report_marks_command_observed_and_rejection_stops_waiting(self):
         result = self.command()
         self.service.receive(dict(type="status", device_id="INLET-01", value=True, sequence=1,

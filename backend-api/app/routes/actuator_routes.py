@@ -9,6 +9,8 @@ class ActuatorRoutes:
         self.router.add_api_route("/actuators/{device_id}/commands", self.command, methods=["POST"], status_code=202)
         # S09 (US-02): operator-only TANK-01 commands, e.g. {"device_id": "TANK-01", "command": "close inlet"}.
         self.router.add_api_route("/s09/commands", self.s09_command, methods=["POST"], status_code=202)
+        # S09 (US-05): accepted command, matching actuator report and process value after it.
+        self.router.add_api_route("/s09/commands/{command_id}", self.s09_command_result, methods=["GET"])
 
     def actuators(self):
         return self.service.actuators()
@@ -18,3 +20,6 @@ class ActuatorRoutes:
 
     def s09_command(self, request: Request, payload: object = Body(...)):
         return self.service.s09_command(request.headers.getlist("authorization"), payload)
+
+    def s09_command_result(self, command_id: str):
+        return self.service.s09_command_result(command_id)

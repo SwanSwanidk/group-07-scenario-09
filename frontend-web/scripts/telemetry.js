@@ -145,6 +145,7 @@ document.querySelector('#oil-actuator-rows').addEventListener('click', async eve
     const data = await response.json().catch(() => null);
     if (!response.ok) throw new Error(data?.error?.message || `Request failed (${response.status}).`);
     message.textContent = `"${command}" accepted as command ${data.command_id}. Waiting for ${data.actuator_id} to report "${data.requested_state}".`;
+    oilFollowCommand(data.command_id);
   } catch (failure) {
     message.textContent = `"${command}" was not accepted: ${failure.message}`;
   } finally {
@@ -219,3 +220,26 @@ document.querySelector('#oil-alert-lookup').addEventListener('submit', async eve
 });
 oilRefreshAlerts();
 setInterval(oilRefreshAlerts, 5000);
+
+// ===== S09 command result (US-05, Aung) ======================================
+// Acceptance, the actuator's own report and the process value after the report
+// are shown as three separate lines, linked by one command_id.
+let oilFollowing = null;
+async function oilFollowCommand(commandId, deadline = Date.now() + 40000) {
+  oilFollowing = commandId;
+  const panel = document.querySelector('#oil-command-result');
+  try {
+    const data = await get(`/s09/commands/${encodeURIComponent(commandId)}`);
+    const c = data.command, after = data.reading_after_report;
+    panel.innerHTML = `<div class="table-wrap"><table class="oil-kv"><caption>Command <code>${esc(c.command_id)}</code></caption><tbody>` +
+      `<tr><th scope="row">1. Accepted</th><td>${esc(c.command)} → ${esc(c.actuator_id)} (${esc(c.role)}) at ${timeMarkup(c.accepted_at)}</td></tr>` +
+      `<tr><th scope="row">2. Actuator report</th><td>${c.reported_state ? `<strong>${esc(c.reported_state)}</strong> at ${timeMarkup(c.reported_at)}<br>report <code>${esc(c.report_event_id)}</code>` : esc(data.live_state === 'pending' || c.outcome === 'accepted' ? 'waiting for the actuator report…' : c.outcome)}</td></tr>` +
+      `<tr><th scope="row">3. Effect</th><td>Expected: ${esc(data.expected_effect)}<br>${after ? `${esc(data.process_field)} now ${esc(oilValue(after))} (event <code>${esc(after.source_event_id)}</code>)` : `waiting for a ${esc(data.process_field)} reading after the report…`}</td></tr>` +
+      `</tbody></table></div>`;
+    if (oilFollowing === commandId && !after && c.outcome !== 'rejected' && c.outcome !== 'publication_failed' && Date.now() < deadline) {
+      setTimeout(() => oilFollowCommand(commandId, deadline), 2000);
+    }
+  } catch (failure) {
+    panel.innerHTML = `<p class="oil-error">Could not read command ${esc(commandId)}: ${esc(failure.message)}</p>`;
+  }
+}

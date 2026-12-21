@@ -223,6 +223,26 @@ BEGIN
 END
 $$;
 
+-- US-05: accountable command record. Acceptance and the actuator's own report
+-- are separate columns, correlated by command_id. No token is ever stored.
+CREATE TABLE s09_command_audit (
+    command_id      UUID PRIMARY KEY,
+    run_id          TEXT NOT NULL,
+    device_id       TEXT NOT NULL,
+    actuator_id     TEXT NOT NULL,
+    command         TEXT NOT NULL,
+    requested_state TEXT NOT NULL,
+    role            TEXT NOT NULL CHECK (role = 'operator'),
+    accepted_at     TIMESTAMPTZ NOT NULL,
+    outcome         TEXT NOT NULL DEFAULT 'accepted'
+                    CHECK (outcome IN ('accepted', 'publication_failed', 'observed', 'rejected')),
+    reported_state  TEXT,
+    report_event_id UUID,
+    reported_at     TIMESTAMPTZ
+);
+
+CREATE INDEX ix_s09_command_audit_run ON s09_command_audit (run_id, accepted_at DESC);
+
 -- US-03: balance from stored, counted movements (alert = false) in one run.
 CREATE FUNCTION s09_balance(p_run_id TEXT)
 RETURNS TABLE (opening_l NUMERIC, receipts_l NUMERIC, dispatches_l NUMERIC, balance_l NUMERIC, status TEXT)
@@ -247,6 +267,7 @@ DECLARE
 BEGIN
     DELETE FROM s09_raw_events WHERE run_id = p_run_id;
     GET DIAGNOSTICS removed = ROW_COUNT;
+    DELETE FROM s09_command_audit WHERE run_id = p_run_id;
     RETURN removed;
 END
 $$;

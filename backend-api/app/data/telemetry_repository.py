@@ -112,3 +112,32 @@ class TelemetryRepository:
             args.append(transaction_id)
         with self._connection() as conn:
             return conn.execute(query + " ORDER BY alert DESC, processed_at DESC LIMIT 100", args).fetchall()
+
+    # --- S09 command audit (US-05, Aung) -----------------------------------
+    def s09_audit_command(self, record):
+        with self._connection() as conn:
+            conn.execute("INSERT INTO s09_command_audit (command_id, run_id, device_id, actuator_id, command,"
+                         " requested_state, role, accepted_at) VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s)",
+                         (record["command_id"], record["run_id"], record["device_id"], record["actuator_id"],
+                          record["command"], record["requested_state"], record["role"], record["accepted_at"]))
+
+    def s09_audit_outcome(self, command_id, outcome, reported_state=None, report_id=None):
+        with self._connection() as conn:
+            conn.execute("UPDATE s09_command_audit SET outcome = %s, reported_state = %s, report_event_id = %s::uuid,"
+                         " reported_at = CASE WHEN %s::text = 'observed' THEN now() END"
+                         " WHERE command_id = %s::uuid AND outcome = 'accepted'",
+                         (outcome, reported_state, report_id, outcome, command_id))
+
+    def s09_command(self, command_id):
+        with self._connection() as conn:
+            return conn.execute("SELECT command_id, run_id, device_id, actuator_id, command, requested_state, role,"
+                                " accepted_at, outcome, reported_state, report_event_id, reported_at"
+                                " FROM s09_command_audit WHERE command_id = %s::uuid", (command_id,)).fetchone()
+
+    def s09_reading_after(self, run_id, field, after):
+        """Newest processed reading of one field received after the report."""
+        with self._connection() as conn:
+            return conn.execute("SELECT " + self.S09_PROCESSED_COLUMNS + " FROM s09_processed_events"
+                                " WHERE run_id = %s AND record_kind = 'reading' AND sensor_field = %s"
+                                " AND processed_at > %s ORDER BY processed_at DESC LIMIT 1",
+                                (run_id, field, after)).fetchone()

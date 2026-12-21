@@ -34,7 +34,8 @@ class Application:
         # Existing telemetry-only injections remain independent of PostgreSQL.
         self._upgrade_schema = repository is None or registration_repository is not None or registration_service is not None
         self.actuator_service = actuator_service or ActuatorService(self.registration_service,
-            actuator_transport if actuator_transport is not None else ActuatorMqtt())
+            actuator_transport if actuator_transport is not None else ActuatorMqtt(),
+            audit=self.service.repository)  # US-05: S09 command audit in PostgreSQL
         self._start_mqtt = repository is None or actuator_transport is not None or actuator_service is not None
         self.personal_service = personal_service or PersonalAccessService(
             personal_repository if personal_repository is not None else PersonalAccessRepository())
