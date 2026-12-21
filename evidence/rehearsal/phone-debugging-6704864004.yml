@@ -1,0 +1,61 @@
+{
+  "cases": [
+    {
+      "id": "F-01",
+      "student_id": "6704864004",
+      "trigger": "S09-X23: Publish s09-failure-01 twice through the simulator using --repeat 2.",
+      "observed": "In rehearsal run 297db176dd7d41d2806006b424f33580, the event initially had zero raw and SQL rows. At 2026-12-19 18:13:23 UTC, the independent observer captured two identical messages. PostgreSQL contained one raw row with duplicate_count=1 and one processed row.",
+      "diagnosis": "Ingestion identified the repeated event_id, incremented duplicate_count and prevented a second processed SQL row.",
+      "rerun_outcome": "The repeated delivery was ignored correctly. Ingestion logged one processed event and one duplicate event. A separate full reset-and-rerun was not performed.",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml",
+        "ingestion/database.py",
+        "ingestion/worker.py",
+        "README.md"
+      ]
+    },
+    {
+      "id": "F-02",
+      "student_id": "6704864004",
+      "trigger": "S09-X24: Insert a simulated SQL write fault for s09-failure-02 and inject the reading.",
+      "observed": "In rehearsal run 297db176dd7d41d2806006b424f33580, ingestion logged sql_write_failed at approximately 2026-12-19 18:13:57 UTC. The original event retained its raw row but had no processed SQL row.",
+      "diagnosis": "The injected processing error prevented the SQL write after raw acceptance. Raw storage and processed storage were handled separately.",
+      "rerun_outcome": "After removing the fault, s09-failure-02-fresh was accepted and processed with inlet_closed status. The original failed event remained unprocessed. Both IDs were also delivered again accidentally and duplicate handling prevented additional processing. The observer capture was from these repeated deliveries. No explicit replay was performed.",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml",
+        "database/init.sql",
+        "ingestion/worker.py",
+        "README.md"
+      ]
+    },
+    {
+      "id": "F-03",
+      "student_id": "6704864004",
+      "trigger": "S09-X25: Inject a negative tank level for s09-failure-03 and a numeric string for s09-failure-03-b.",
+      "observed": "At 2026-12-19 18:15:45 to 18:15:49 UTC, the observer captured the invalid readings and recovery event. Ingestion rejected -1 L as outside the allowed range and rejected the string 900 because it was not a finite number. Neither invalid event had a raw or processed row.",
+      "diagnosis": "Numeric type validation and physical range validation prevented invalid telemetry from entering accepted storage.",
+      "rerun_outcome": "The valid s09-f03-recovery event was stored and processed at 900 L with inlet_closed status. The API returned HTTP 200 and all nine Docker services remained running.",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml",
+        "ingestion/event_transformer.py",
+        "database/init.sql",
+        "README.md"
+      ]
+    },
+    {
+      "id": "F-04",
+      "student_id": "6704864004",
+      "trigger": "S09-X26: Store s09-failure-04, then stop PostgreSQL in the isolated rehearsal Docker project.",
+      "observed": "The event lookup returned HTTP 200 before the outage at 18:17:11 UTC and HTTP 503 during the outage at 18:17:14 UTC on 2026-12-19. The phone view displayed a temporary availability warning without exposing SQL text or credentials.",
+      "diagnosis": "PostgreSQL was unavailable. The backend converted the database read failure into a safe HTTP 503 response.",
+      "rerun_outcome": "PostgreSQL was restarted without deleting its volume. At approximately 18:17:48 UTC the same event returned HTTP 200 with its original 900 L value, inlet_closed status and unchanged raw and processing timestamps. An independent observer capture was not collected for this case.",
+      "evidence_refs": [
+        "fixtures/scenario-cases.yml",
+        "backend-api/app/data/telemetry_repository.py",
+        "frontend-web/scripts/telemetry.js",
+        "compose.yaml",
+        "README.md"
+      ]
+    }
+  ]
+}
