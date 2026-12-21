@@ -219,3 +219,174 @@ docker compose exec sensors python -m sensors.main inject S09-X09 --event-id s09
 ```
 
 The SQL rule gives `safety valve closed; flow 0 L/min` for 310/899, `inlet valve closed; tank level cannot increase` for 300/900 and `no interlock: valves open` for 300/899.
+
+### US-03 · AC-07 to AC-09 (receipts, dispatches and balance)
+
+Reset the run first so the stored-transaction balance starts at the synthetic opening stock of 500 L (`s09_tank_settings`).
+
+| AC | Inject | Expected SQL/browser status |
+| --- | --- | --- |
+| AC-07 S09-C05 | `inject S09-C05` | `TX-RECEIPT-01 records receipt 100 L` |
+| AC-08 S09-C06 | `inject S09-C06` | `balance 550 L = 500 + 100 - 50 L` |
+| AC-09 S09-C07 | `inject S09-C07` | `TX-DISPATCH-01 records authorised dispatch 50 L` |
+
+After AC-07 and AC-09, **Receipts, dispatches and balance** in the phone view shows `Balance from stored movements: balance 550 L = 500 + 100 - 50 L`, the same figure as AC-08.
+
+Adjacent boundaries (new event IDs; reset between runs if you reuse transaction IDs):
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C05 --event-id s09-rule-05-b1 --set volume_l=0                 # rejected by ingestion: volume_l must be greater than 0
+docker compose exec sensors python -m sensors.main inject S09-C06 --event-id s09-rule-06-b1 --set dispatch_l=600             # balance 0 L = 500 + 100 - 600 L
+docker compose exec sensors python -m sensors.main inject S09-C07 --event-id s09-rule-07-b1 --set role=viewer --set transaction_id=TX-DISPATCH-02   # dispatch rejected: role viewer is not authorised
+docker compose exec sensors python -m sensors.main inject S09-C05 --event-id s09-rule-05-b2                                  # same TX-RECEIPT-01 again: rejected, not counted
+```
+
+```sql
+SELECT source_event_id, record_kind, transaction_id, numeric_value, unit, status, alert
+FROM s09_processed_events WHERE run_id = 'local' AND record_kind IN ('receipt', 'dispatch', 'balance');
+SELECT * FROM s09_balance('local');
+```
+
+Operators can also register a movement from the phone view (token required) or with `POST /api/v1/s09/transactions` and body `{"kind":"receipt","transaction_id":"TX-RECEIPT-02","volume_l":100}`. That path writes a raw row with `source = 'api'` and its SQL row in one transaction.
+
+### US-04 · AC-10 · S09-C08 (discrepancy alert)
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C08
+```
+
+Expected: SQL and browser status `TX-01 discrepancy alert: 10 L > 5 L` for source event `s09-rule-08`. In the phone view, **Discrepancy alerts** lists it, and **Find a transaction** with `TX-01` shows the same status. API: `GET /api/v1/s09/alerts?transaction_id=TX-01`.
+
+Adjacent boundary: `inject S09-C08 --event-id s09-rule-08-b1 --set metered_volume_l=95` gives `TX-01 within tolerance: 5 L <= 5 L` (no alert); `--set metered_volume_l=94.9` gives `TX-01 discrepancy alert: 5.1 L > 5 L`.
+
+```sql
+SELECT source_event_id, transaction_id, numeric_value AS difference_l, status, alert, observed_at
+FROM s09_processed_events WHERE record_kind = 'discrepancy' AND transaction_id = 'TX-01';
+```
+
+### US-05 · AC-11 · S09-C22 (command accepted, report matches, condition changes)
+
+S09-X22 is a command fixture, so it is sent through the authorised API rather than injected as telemetry.
+
+1. Observer running; INLET-01 registered and active; `.env` token set.
+2. Send `close inlet` (curl above, or the TANK-01 controls in the phone view).
+3. Record three separate observations, all with the same `command_id`:
+   - API `202` response and the observer's `.../command/TANK-01` message (acceptance);
+   - the observer's `.../state/TANK-01` message with `type: state`, `state: closed` and that `command_id` (actuator report);
+   - the next `.../telemetry/TANK-01` `tank_level` reading, which stays at the same value from then on (simulated effect).
+4. `GET /api/v1/s09/commands/{command_id}` (and the **Command** panel in the phone view) shows all three steps together.
+
+```sql
+SELECT command_id, command, actuator_id, requested_state, role, accepted_at, outcome, reported_state, report_event_id, reported_at
+FROM s09_command_audit ORDER BY accepted_at DESC LIMIT 5;
+```
+
+The audit row is written before the command is published; if PostgreSQL is unavailable the API answers 503 and nothing is sent. Tokens are never stored or logged.
+
+### US-06 · AC-12 · S09-C21 (rejected reading: where it failed)
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C21          # value "bad": rejected by ingestion
+docker compose exec sensors python -m sensors.main inject S09-C21 --raw --event-id s09-bad-02   # malformed JSON: rejected at the Gateway
+```
+
+Expected for `s09-bad-01`: the observer sees the message on `.../telemetry/TANK-01`; there is no raw row and no SQL row; `s09_rejections` and the phone lookup show `Rejected at ingestion validation: value must be a finite number`. For `s09-bad-02` the observer sees nothing, because the Gateway cannot read the JSON; its log has `rejected_at_gateway`.
+
+Where to look, in flow order:
+
+```sh
+docker compose logs gateway   | grep rejected_at_gateway     # private broker -> Gateway
+docker compose logs ingestion | grep '"s09"'                 # validated / rejected / processed / duplicate / sql_write_failed
+```
+
+```sql
+SELECT event_id, stage, reason, rejected_at FROM s09_rejections WHERE event_id = 's09-bad-01';
+SELECT count(*) FROM s09_raw_events WHERE event_id = 's09-bad-01';            -- expect 0
+SELECT count(*) FROM s09_processed_events WHERE source_event_id = 's09-bad-01'; -- expect 0
+```
+
+Rejections store the reason only, never the rejected payload.
+
+### US-07 · AC-17 · S09-C30 (time saved on a routine check)
+
+Fixed task for both runs (S09-X30 baseline, S09-X31 prototype): *TANK-01 registered dispatch TX-01 is 100 L but metered dispatch is 90 L; threshold 5 L.* Correct answer: **TX-01 has a 10 L discrepancy alert.**
+
+Setup (prototype only): reset the run, then `inject S09-C08` so TX-01 exists in SQL. Use the same operator, the same printed task card and the same stopwatch for both runs.
+
+| Step | Baseline (manual) | Prototype |
+| --- | --- | --- |
+| Start | Stopwatch starts when the task card is shown | Same |
+| Work | Operator compares the paper register (100 L) with the meter sheet (90 L), subtracts and compares with 5 L | Operator opens the phone view, types `TX-01` in **Find a transaction** |
+| Stop | Operator states the correct answer | Operator reads `TX-01 discrepancy alert: 10 L > 5 L` aloud |
+
+Record both measured times in seconds and `difference = prototype - baseline` in `evidence/cost-benefit.yml` (schema `template/cost-benefit.schema.yml`, requirement `S09-R30`). Until both runs are done, the times and the difference stay `null`. Annual benefit, net benefit and payback stay `null` unless the team has a sourced task frequency and labour cost.
+
+## S09 failure investigations
+
+Before each one: reset the run, confirm the event ID has no raw or SQL row, start the observer. After each one: record the observer lines, the raw/SQL queries, `docker compose ps`, the API response and the post-recovery query in `evidence/debugging.yml`.
+
+### F-01 · AC-13 · S09-C23 (same event ID twice)
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C23 --repeat 2
+```
+
+Expected: the observer shows two messages with `event_id` `s09-failure-01`; exactly one raw row with `duplicate_count = 1`; exactly one SQL row (`tank_level`, 900 L, `inlet_closed`); the ingestion log has one `"processed"` and one `"duplicate"` line; the phone lookup shows "1 repeated delivery recorded and ignored".
+
+```sql
+SELECT event_id, duplicate_count, last_duplicate_at FROM s09_raw_events WHERE event_id = 's09-failure-01';
+SELECT count(*) FROM s09_processed_events WHERE source_event_id = 's09-failure-01';   -- expect 1
+```
+
+### F-02 · AC-14 · S09-C24 (one SQL write failure, then a fresh event)
+
+```sh
+P="docker compose exec postgres psql -U telemetry -d telemetry -c"
+$P "INSERT INTO s09_write_faults (event_id) VALUES ('s09-failure-02');"              # 1. inject the write fault
+docker compose exec sensors python -m sensors.main inject S09-C24                   # 2. failed ID
+$P "DELETE FROM s09_write_faults WHERE event_id = 's09-failure-02';"                 # 3. restore writes
+docker compose exec sensors python -m sensors.main inject S09-C24 --event-id s09-failure-02-fresh --set timestamp=2026-11-25T12:24:01Z   # 4. fresh ID
+```
+
+Expected: ingestion logs `"sql_write_failed"` for `s09-failure-02` with `missed unless explicitly replayed`. After step 3, `s09-failure-02` still has a raw row and **no** SQL row, so record it as **missed**. `s09-failure-02-fresh` has one raw and one SQL row. Nothing retries on its own.
+
+```sql
+SELECT r.event_id, r.received_at, p.status
+FROM s09_raw_events r LEFT JOIN s09_processed_events p ON p.source_event_id = r.event_id
+WHERE r.event_id IN ('s09-failure-02', 's09-failure-02-fresh');
+```
+
+Only if you choose to recover it, run the documented replay and record that you did:
+
+```sh
+docker compose exec ingestion python main.py replay s09-failure-02
+```
+
+Reset for a rerun: delete any leftover fault row, `SELECT s09_reset_run('...')`, confirm both IDs are absent, then repeat steps 1 to 4.
+
+### F-03 · AC-15 · S09-C25 (invalid numeric field)
+
+S09-X25 carries a valid 900 L, so the trigger changes the number:
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C25 --set value=-1
+docker compose exec sensors python -m sensors.main inject S09-C25 --event-id s09-failure-03-b --set value='"900"'   # number sent as text
+```
+
+Expected: the observer shows the message; the ingestion log has `"rejected"` with `tank_level must be between 0 and 1000 L` (or `value must be a finite number`); `s09_rejections` holds that reason; there is no raw row and no SQL row. The phone lookup shows the reason. The service keeps running (`docker compose ps`); a following valid inject (for example `inject S09-C20`) is processed normally.
+
+Limits: tank_level 0-1000 L, oil_temperature -20-120 deg C, flow_rate 0-200 L/min, pressure 0-1000 kPa. PostgreSQL enforces the same limits with CHECK constraints.
+
+### F-04 · AC-16 · S09-C26 (SQL read outage)
+
+```sh
+docker compose exec sensors python -m sensors.main inject S09-C26
+curl -i http://127.0.0.1:18000/api/v1/s09/events/s09-failure-04     # 200, status inlet_closed
+docker compose stop postgres                                         # trigger: SQL reads stop
+curl -i http://127.0.0.1:18000/api/v1/s09/events/s09-failure-04     # 503
+docker compose ps
+docker compose start postgres && docker compose up --wait            # recovery
+curl -i http://127.0.0.1:18000/api/v1/s09/events/s09-failure-04     # 200 again, same event
+```
+
+Expected during the outage: HTTP 503 with exactly `{"error":{"code":"service_unavailable","message":"Telemetry data is temporarily unavailable."}}`, with no host names, SQL text or credentials; the phone lookup shows "HTTP 503 — … The stored event is not lost". After restart the same `s09-failure-04` row is returned, because the data lives in the `postgres_data` volume. Do not inject other events during the outage: ingestion cannot write raw rows while PostgreSQL is stopped and will log `raw_write_failed`.
