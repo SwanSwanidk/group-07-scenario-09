@@ -401,6 +401,27 @@ class S09ActuatorMqttTests(ActuatorMqttTests):
 
 
 
+class S09ReadOutageTests(unittest.TestCase):
+    """F-04 (Aung): a SQL read outage is a safe 503; after recovery the same event reads."""
+
+    def test_f04_safe_503_without_internal_details_then_same_event(self):
+        repository = Mock()
+        repository.s09_event.side_effect = psycopg.OperationalError(
+            "connection to server at \"postgres\" (172.18.0.3) failed: password authentication failed")
+        client = TestClient(Application(repository=repository, registration_service=Mock(),
+                                        actuator_service=Mock()).app)
+        response = client.get("/api/v1/s09/events/s09-failure-04")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"error": {"code": "service_unavailable",
+                                                     "message": "Telemetry data is temporarily unavailable."}})
+        for secret in ("172.18.0.3", "password", "postgres"):
+            self.assertNotIn(secret, response.text)
+        repository.s09_event.side_effect = None
+        repository.s09_event.return_value = ({"event_id": "s09-failure-04"}, {"status": "inlet_closed"}, [])
+        response = client.get("/api/v1/s09/events/s09-failure-04")
+        self.assertEqual((response.status_code, response.json()["processed"]["status"]), (200, "inlet_closed"))
+
+
 class S09TelemetryServiceTests(unittest.TestCase):
     """US-01/US-03 (Aung): S09 read and operator write use cases."""
 

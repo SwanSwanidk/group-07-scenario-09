@@ -16,6 +16,8 @@ let registrations = [];
 let loading = false;
 let saving = false;
 let catalogueLoaded = false;
+// S09 devices are registered on their own page (s09.html).
+const S09_DEVICES = new Set(['TANK-01', 'INLET-01', 'COOL-01', 'PUMP-01', 'SAFETY-01']);
 const readable = value => String(value ?? 'Unavailable').replaceAll('_', ' ');
 const capability = device => device.kind === 'actuator' ? 'Manual ON / OFF' :
   `${readable(device.metric)}${device.unit ? ` (${device.unit})` : ''}`;
@@ -36,9 +38,10 @@ function selectionChanged() {
 
 async function loadCatalogue() {
   const data = await get('/devices/catalogue');
-  catalogue = new Map(data.devices.map(device => [device.device_id, device]));
+  const devices = data.devices.filter(device => !S09_DEVICES.has(device.device_id));
+  catalogue = new Map(devices.map(device => [device.device_id, device]));
   const selected = select.value;
-  select.innerHTML = '<option value="">Select a supported device</option>' + data.devices.map(device =>
+  select.innerHTML = '<option value="">Select a supported device</option>' + devices.map(device =>
     `<option value="${escapeHtml(device.device_id)}">${escapeHtml(`${device.device_id} — ${readable(device.kind)}, ${readable(device.room)}, ${capability(device)}`)}</option>`).join('');
   select.value = selected;
   catalogueLoaded = true;
@@ -68,7 +71,7 @@ async function refresh() {
   try {
     if (!catalogueLoaded) await loadCatalogue();
     const data = await get('/registrations');
-    registrations = data.registrations;
+    registrations = data.registrations.filter(registration => !S09_DEVICES.has(registration.device_id));
     renderRegistrations();
     const labels = {unknown: 'Waiting for the Gateway to confirm saved registrations.', active: 'The Gateway has recently confirmed the saved registrations.', unavailable: 'Gateway activation is unavailable. Saved registrations are kept; admission will resume when the Gateway confirms them.'};
     gateway.textContent = labels[data.gateway.state] || 'Gateway activation is unknown.';

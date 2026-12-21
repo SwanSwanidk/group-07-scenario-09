@@ -148,7 +148,7 @@ API: `GET http://127.0.0.1:18000/api/v1/s09/events/s09-trace-01` returns the raw
 
 ### Phone view (390 px)
 
-Open `http://127.0.0.1:18080/?s09_event=s09-trace-01#oil`. In Chrome DevTools, turn on the device toolbar and set the width to 390 px. The **Oil tank TANK-01** section shows the same source event ID, value, unit and status as the SQL row. **Latest TANK-01 readings** refreshes every 5 seconds.
+The S09 dashboard is its own page, separate from the starter lab: `http://127.0.0.1:18080/s09.html`. Open `http://127.0.0.1:18080/s09.html?event=s09-trace-01#lookup`. In Chrome DevTools, turn on the device toolbar and set the width to 390 px. **Event lookup** shows the same source event ID, value, unit and status as the SQL row. **Tank overview** refreshes every 5 seconds. TANK-01 and its four actuators are registered under **Devices** on that page; the starter lab page (`/`) lists only the starter devices.
 
 ### Reset one run only
 
