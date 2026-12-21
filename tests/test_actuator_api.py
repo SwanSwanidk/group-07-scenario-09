@@ -371,5 +371,35 @@ class S09ActuatorMqttTests(ActuatorMqttTests):
         rejected.assert_called_once()
 
 
+
+class S09TelemetryServiceTests(unittest.TestCase):
+    """US-01/US-03 (Aung): S09 read and operator write use cases."""
+
+    def setUp(self):
+        from app.services.telemetry_service import TelemetryService
+        self.repository = Mock()
+        self.repository.s09_record.return_value = "TX-RECEIPT-02 records receipt 100 L"
+        self.service = TelemetryService(self.repository)
+
+    def test_event_lookup_validates_the_id(self):
+        self.repository.s09_event.return_value = (None, None)
+        self.assertEqual(self.service.s09_event("s09-trace-01")["raw"], None)
+        for bad in ("", "a b", "x" * 101, "../etc"):
+            with self.assertRaises(ValueError):
+                self.service.s09_event(bad)
+
+    def test_operator_movement_gets_a_new_event_id_and_role(self):
+        result = self.service.s09_record("operator", {"kind": "receipt", "transaction_id": "TX-RECEIPT-02", "volume_l": 100})
+        record = self.repository.s09_record.call_args.args[0]
+        self.assertEqual((record["event_id"], record["role"], record["device_id"], record["run_id"]),
+                         (result["event_id"], "operator", "TANK-01", "local"))
+        for bad in ({"kind": "receipt", "transaction_id": "TX-1", "volume_l": 0},
+                    {"kind": "receipt", "transaction_id": "ACME-1", "volume_l": 1},
+                    {"kind": "receipt", "transaction_id": "TX-1", "volume_l": True},
+                    {"kind": "receipt", "transaction_id": "TX-1", "volume_l": 1, "role": "admin"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.service.s09_record("operator", bad)
+
+
 if __name__ == "__main__":
     unittest.main()

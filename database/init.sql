@@ -97,7 +97,7 @@ CREATE TABLE s09_processed_events (
     source_event_id TEXT PRIMARY KEY REFERENCES s09_raw_events (event_id) ON DELETE CASCADE,
     run_id          TEXT NOT NULL,
     device_id       TEXT NOT NULL,
-    record_kind     TEXT NOT NULL CHECK (record_kind IN ('reading', 'interlock')),
+    record_kind     TEXT NOT NULL CHECK (record_kind IN ('reading', 'interlock', 'receipt', 'dispatch', 'balance')),
     sensor_field    TEXT,
     numeric_value   NUMERIC,
     unit            TEXT,
@@ -109,6 +109,14 @@ CREATE TABLE s09_processed_events (
 );
 
 CREATE INDEX ix_s09_processed_run_kind ON s09_processed_events (run_id, record_kind, observed_at DESC);
+
+-- US-03: synthetic opening stock for the stored-transaction balance.
+CREATE TABLE s09_tank_settings (
+    device_id TEXT PRIMARY KEY,
+    opening_l NUMERIC NOT NULL CHECK (opening_l >= 0)
+);
+
+INSERT INTO s09_tank_settings (device_id, opening_l) VALUES ('TANK-01', 500);
 
 -- 900.0 -> '900', 12.50 -> '12.5': numbers inside status text.
 CREATE FUNCTION s09_num(value NUMERIC) RETURNS TEXT
@@ -122,6 +130,7 @@ DECLARE
     p      JSONB;
     v      NUMERIC;
     level  NUMERIC;
+    tx     TEXT;
     result TEXT;
 BEGIN
     SELECT * INTO raw FROM s09_raw_events WHERE event_id = p_event_id;
@@ -166,11 +175,55 @@ BEGIN
             (source_event_id, run_id, device_id, record_kind, numeric_value, unit, status, alert, observed_at)
         VALUES (raw.event_id, raw.run_id, raw.device_id, 'interlock', v, 'kPa',
                 result, result <> 'no interlock: valves open', (p->>'timestamp')::timestamptz);
+    ELSIF p->>'kind' IN ('receipt', 'dispatch') THEN
+        -- US-03 S09-G01 / S09-G03: register one movement. alert = not counted.
+        tx := p->>'transaction_id';
+        v := (p->>'volume_l')::numeric;
+        IF EXISTS (SELECT 1 FROM s09_processed_events
+                   WHERE run_id = raw.run_id AND transaction_id = tx AND record_kind IN ('receipt', 'dispatch')) THEN
+            result := format('%s rejected: transaction ID already recorded', tx);
+        ELSIF p->>'kind' = 'receipt' THEN
+            result := format('%s records receipt %s L', tx, s09_num(v));
+        ELSIF p->>'role' = 'operator' THEN
+            result := format('%s records authorised dispatch %s L', tx, s09_num(v));
+        ELSE
+            result := format('%s dispatch rejected: role %s is not authorised', tx, p->>'role');
+        END IF;
+        INSERT INTO s09_processed_events
+            (source_event_id, run_id, device_id, record_kind, numeric_value, unit, transaction_id,
+             status, alert, observed_at)
+        VALUES (raw.event_id, raw.run_id, raw.device_id, p->>'kind', v, 'L', tx,
+                result, result LIKE '%rejected%', (p->>'timestamp')::timestamptz);
+    ELSIF p ? 'opening_l' AND p ? 'receipt_l' AND p ? 'dispatch_l' THEN
+        -- US-03 S09-G02: balance = opening + receipt - dispatch.
+        v := (p->>'opening_l')::numeric + (p->>'receipt_l')::numeric - (p->>'dispatch_l')::numeric;
+        result := format('balance %s L = %s + %s - %s L', s09_num(v), s09_num((p->>'opening_l')::numeric),
+                         s09_num((p->>'receipt_l')::numeric), s09_num((p->>'dispatch_l')::numeric));
+        INSERT INTO s09_processed_events
+            (source_event_id, run_id, device_id, record_kind, numeric_value, unit, status, alert, observed_at)
+        VALUES (raw.event_id, raw.run_id, raw.device_id, 'balance', v, 'L', result, v < 0,
+                (p->>'timestamp')::timestamptz);
     ELSE
         RAISE EXCEPTION 's09_process: unsupported record for event %', p_event_id;
     END IF;
     RETURN result;
 END
+$$;
+
+-- US-03: balance from stored, counted movements (alert = false) in one run.
+CREATE FUNCTION s09_balance(p_run_id TEXT)
+RETURNS TABLE (opening_l NUMERIC, receipts_l NUMERIC, dispatches_l NUMERIC, balance_l NUMERIC, status TEXT)
+LANGUAGE sql STABLE AS $$
+    WITH totals AS (
+        SELECT (SELECT s.opening_l FROM s09_tank_settings s WHERE s.device_id = 'TANK-01') AS o,
+               COALESCE(SUM(e.numeric_value) FILTER (WHERE e.record_kind = 'receipt' AND NOT e.alert), 0) AS r,
+               COALESCE(SUM(e.numeric_value) FILTER (WHERE e.record_kind = 'dispatch' AND NOT e.alert), 0) AS d
+        FROM s09_processed_events e
+        WHERE e.run_id = p_run_id
+    )
+    SELECT o, r, d, o + r - d,
+           format('balance %s L = %s + %s - %s L', s09_num(o + r - d), s09_num(o), s09_num(r), s09_num(d))
+    FROM totals
 $$;
 
 -- Clear only one synthetic run (typed rows go with their raw rows).

@@ -322,6 +322,20 @@ class S09IngestionTests(unittest.TestCase):
             self.deliver({**payload, "event_id": "s09-x09-bad", "pressure_kpa": "310"})
         self.assertNotIn("s09-x09-bad", self.store.s09_raw)
 
+    def test_us03_receipt_dispatch_and_balance_are_accepted(self):
+        from sensors.main import fixture_payload, load_fixtures
+        cases = load_fixtures()
+        for fixture, kind in (("S09-X05", "receipt"), ("S09-X06", "balance"), ("S09-X07", "dispatch")):
+            _, payload = fixture_payload(cases, fixture)
+            self.assertEqual(self.transformer.validate_s09(payload, "TANK-01", "local"), kind)
+        _, receipt = fixture_payload(cases, "S09-X05")
+        for change in ({"volume_l": 0}, {"volume_l": "100"}, {"kind": "theft"}, {"transaction_id": "ACME-1"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.transformer.validate_s09({**receipt, **change}, "TANK-01", "local")
+        _, dispatch = fixture_payload(cases, "S09-X07")
+        with self.assertRaises(ValueError):
+            self.transformer.validate_s09({k: v for k, v in dispatch.items() if k != "role"}, "TANK-01", "local")
+
     def test_reading_on_another_device_topic_is_rejected(self):
         with self.assertLogs(level="WARNING"):
             self.deliver(self.event, topic="128-354/s09/local/telemetry/TANK-02")

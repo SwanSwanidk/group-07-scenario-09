@@ -1,9 +1,12 @@
 from datetime import datetime, timedelta, timezone
+import math
 import re
+from uuid import uuid4
 from configurations.constants import S09_RUN_ID
 from app.entities.telemetry_repository_port import TelemetryRepositoryPort
 
 S09_EVENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
+S09_TRANSACTION_ID = re.compile(r"TX-[A-Z0-9-]{1,40}")
 
 
 class TelemetryService:
@@ -52,3 +55,23 @@ class TelemetryService:
     def s09_latest(self):
         return dict(run_id=S09_RUN_ID, items=self.repository.s09_latest(S09_RUN_ID),
                     checked_at=datetime.now(timezone.utc))
+
+    # --- S09 transactions and balance (US-03, Aung) ------------------------
+    def s09_transactions(self):
+        return dict(run_id=S09_RUN_ID, items=self.repository.s09_transactions(S09_RUN_ID),
+                    balance=self.repository.s09_balance(S09_RUN_ID), checked_at=datetime.now(timezone.utc))
+
+    def s09_record(self, role, payload):
+        """Register one receipt or dispatch entered by an authorised operator."""
+        if type(payload) is not dict or set(payload) != {"kind", "transaction_id", "volume_l"}:
+            raise ValueError("Expected kind, transaction_id and volume_l")
+        if payload["kind"] not in ("receipt", "dispatch"):
+            raise ValueError("kind must be receipt or dispatch")
+        if type(payload["transaction_id"]) is not str or not S09_TRANSACTION_ID.fullmatch(payload["transaction_id"]):
+            raise ValueError("transaction_id must be a synthetic ID such as TX-RECEIPT-01")
+        volume = payload["volume_l"]
+        if type(volume) not in (int, float) or not math.isfinite(volume) or not 0 < volume <= 1_000_000:
+            raise ValueError("volume_l must be a number above 0 and at most 1000000")
+        record = dict(event_id=str(uuid4()), run_id=S09_RUN_ID, device_id="TANK-01",
+                      timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), role=role, **payload)
+        return dict(event_id=record["event_id"], status=self.repository.s09_record(record))

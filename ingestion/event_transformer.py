@@ -10,6 +10,8 @@ from telemetry_event import TelemetryEvent
 S09_TANK_ID = "TANK-01"
 S09_FIELDS = {"tank_level": "L", "oil_temperature": "deg C", "flow_rate": "L/min", "pressure": "kPa"}
 S09_EVENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
+# Synthetic transaction IDs only (US-03), e.g. TX-RECEIPT-01.
+S09_TRANSACTION_ID = re.compile(r"TX-[A-Z0-9-]{1,40}")
 
 
 class EventTransformer:
@@ -69,7 +71,27 @@ class EventTransformer:
             self.s09_number(raw, "pressure_kpa")
             self.s09_number(raw, "tank_level_l")
             return "interlock"
-        raise ValueError("Unknown S09 record: expected sensor_field or an interlock check")
+        if "kind" in raw:
+            return self._s09_transaction(raw)
+        if "opening_l" in raw or "receipt_l" in raw or "dispatch_l" in raw:
+            # US-03 S09-X06: opening + receipt - dispatch.
+            for key in ("opening_l", "receipt_l", "dispatch_l"):
+                if self.s09_number(raw, key) < 0:
+                    raise ValueError(f"{key} must not be negative")
+            return "balance"
+        raise ValueError("Unknown S09 record: expected sensor_field, interlock, transaction or balance fields")
+
+    def _s09_transaction(self, raw):
+        """US-03 S09-X05 / S09-X07: one receipt or dispatch movement."""
+        if raw["kind"] not in ("receipt", "dispatch"):
+            raise ValueError("kind must be receipt or dispatch")
+        if type(raw.get("transaction_id")) is not str or not S09_TRANSACTION_ID.fullmatch(raw["transaction_id"]):
+            raise ValueError("transaction_id must be a synthetic ID such as TX-RECEIPT-01")
+        if self.s09_number(raw, "volume_l") <= 0:
+            raise ValueError("volume_l must be greater than 0")
+        if raw["kind"] == "dispatch" and type(raw.get("role")) is not str:
+            raise ValueError("a dispatch needs the role that authorised it")
+        return raw["kind"]
 
     @staticmethod
     def s09_timestamp(value):

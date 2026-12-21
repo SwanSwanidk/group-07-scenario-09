@@ -2,6 +2,7 @@ import logging
 import os
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 
 class TelemetryRepository:
@@ -78,3 +79,24 @@ class TelemetryRepository:
             return conn.execute("SELECT DISTINCT ON (sensor_field) " + self.S09_PROCESSED_COLUMNS +
                                 " FROM s09_processed_events WHERE run_id = %s AND record_kind = 'reading'"
                                 " ORDER BY sensor_field, processed_at DESC", (run_id,)).fetchall()
+
+    # --- S09 transactions and balance (US-03, Aung) ------------------------
+    def s09_transactions(self, run_id, limit=100):
+        """Receipts, dispatches, balances and discrepancy checks, newest first."""
+        with self._connection() as conn:
+            return conn.execute("SELECT " + self.S09_PROCESSED_COLUMNS + " FROM s09_processed_events"
+                                " WHERE run_id = %s AND record_kind NOT IN ('reading', 'interlock')"
+                                " ORDER BY processed_at DESC LIMIT %s", (run_id, limit)).fetchall()
+
+    def s09_balance(self, run_id):
+        with self._connection() as conn:
+            return conn.execute("SELECT opening_l, receipts_l, dispatches_l, balance_l, status FROM s09_balance(%s)",
+                                (run_id,)).fetchone()
+
+    def s09_record(self, payload):
+        """Operator-entered movement: raw row and SQL row in one transaction."""
+        with self._connection() as conn:
+            conn.execute("INSERT INTO s09_raw_events (event_id, run_id, device_id, source, topic, payload)"
+                         " VALUES (%s, %s, %s, 'api', NULL, %s)",
+                         (payload["event_id"], payload["run_id"], payload["device_id"], Jsonb(payload)))
+            return conn.execute("SELECT s09_process(%s) AS status", (payload["event_id"],)).fetchone()["status"]

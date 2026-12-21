@@ -154,3 +154,40 @@ document.querySelector('#oil-actuator-rows').addEventListener('click', async eve
 });
 oilRefreshActuators();
 setInterval(oilRefreshActuators, 2000);
+
+// ===== S09 receipts, dispatches and balance (US-03, Aung) ====================
+async function oilRefreshTransactions() {
+  try {
+    const data = await get('/s09/transactions');
+    document.querySelector('#oil-balance').textContent = data.balance ? `Balance from stored movements: ${data.balance.status}` : 'Balance unavailable.';
+    document.querySelector('#oil-transaction-rows').innerHTML = data.items.length ? data.items.map(row =>
+      `<tr><td data-label="Source event ID"><code>${esc(row.source_event_id)}</code></td><td data-label="Record">${esc(row.record_kind)}</td><td data-label="Transaction">${esc(row.transaction_id || '—')}</td>` +
+      `<td data-label="Volume">${esc(oilValue(row) || '—')}</td><td data-label="Status" class="${row.alert ? 'oil-alert' : ''}">${esc(row.status)}</td></tr>`).join('') :
+      '<tr><td colspan="5">No movements in this run yet.</td></tr>';
+  } catch (failure) {
+    document.querySelector('#oil-balance').textContent = `Could not refresh movements: ${failure.message}`;
+  }
+}
+
+document.querySelector('#oil-transaction').addEventListener('submit', async event => {
+  event.preventDefault();
+  const message = document.querySelector('#oil-transaction-message');
+  message.textContent = 'Registering…';
+  try {
+    const response = await fetch('/api/v1/s09/transactions', {
+      method: 'POST', signal: AbortSignal.timeout(8000),
+      headers: {'Content-Type': 'application/json', Authorization: `Bearer ${document.querySelector('#oil-token').value}`},
+      body: JSON.stringify({kind: document.querySelector('#oil-tx-kind').value,
+        transaction_id: document.querySelector('#oil-tx-id').value.trim(),
+        volume_l: Number(document.querySelector('#oil-tx-volume').value)}),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error?.message || `Request failed (${response.status}).`);
+    message.textContent = `${data.status} (event ${data.event_id})`;
+  } catch (failure) {
+    message.textContent = `Not registered: ${failure.message}`;
+  }
+  oilRefreshTransactions();
+});
+oilRefreshTransactions();
+setInterval(oilRefreshTransactions, 5000);
