@@ -9,6 +9,9 @@ from telemetry_event import TelemetryEvent
 # S09 contract shared with the Gateway (Sai) and PostgreSQL (Thein).
 S09_TANK_ID = "TANK-01"
 S09_FIELDS = {"tank_level": "L", "oil_temperature": "deg C", "flow_rate": "L/min", "pressure": "kPa"}
+# F-03 (Thein): physically possible ranges for the synthetic 1000 L tank.
+# The same limits are CHECK constraints in database/init.sql.
+S09_RANGES = {"tank_level": (0, 1000), "oil_temperature": (-20, 120), "flow_rate": (0, 200), "pressure": (0, 1000)}
 S09_EVENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
 # Synthetic transaction IDs only (US-03), e.g. TX-RECEIPT-01.
 S09_TRANSACTION_ID = re.compile(r"TX-[A-Z0-9-]{1,40}")
@@ -68,8 +71,10 @@ class EventTransformer:
             return "reading"
         if "pressure_kpa" in raw or "tank_level_l" in raw:
             # US-02 S09-X09: combined safety interlock check.
-            self.s09_number(raw, "pressure_kpa")
-            self.s09_number(raw, "tank_level_l")
+            if not 0 <= self.s09_number(raw, "pressure_kpa") <= 1000:
+                raise ValueError("pressure_kpa must be between 0 and 1000 kPa")
+            if not 0 <= self.s09_number(raw, "tank_level_l") <= 1000:
+                raise ValueError("tank_level_l must be between 0 and 1000 L")
             return "interlock"
         if "registered_volume_l" in raw or "metered_volume_l" in raw:
             # US-04 S09-X08: registered vs metered volume for one transaction.
@@ -123,7 +128,10 @@ class EventTransformer:
         field = raw["sensor_field"]
         if field not in S09_FIELDS:
             raise ValueError("sensor_field is not a TANK-01 field")
-        self.s09_number(raw, "value")
+        value = self.s09_number(raw, "value")
+        low, high = S09_RANGES[field]
+        if not low <= value <= high:
+            raise ValueError(f"{field} must be between {low} and {high} {S09_FIELDS[field]}")
         if raw.get("unit") != S09_FIELDS[field]:
             raise ValueError(f"unit for {field} must be {S09_FIELDS[field]}")
 

@@ -108,7 +108,17 @@ CREATE TABLE s09_processed_events (
     status          TEXT NOT NULL,
     alert           BOOLEAN NOT NULL DEFAULT false,
     observed_at     TIMESTAMPTZ NOT NULL,
-    processed_at    TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+    processed_at    TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    -- F-03: invalid numbers can never become stored data, even if a writer
+    -- skipped validation. Same limits as ingestion/event_transformer.py.
+    CONSTRAINT s09_reading_in_range CHECK (record_kind <> 'reading' OR CASE sensor_field
+        WHEN 'tank_level'      THEN numeric_value BETWEEN 0 AND 1000 AND unit = 'L'
+        WHEN 'oil_temperature' THEN numeric_value BETWEEN -20 AND 120 AND unit = 'deg C'
+        WHEN 'flow_rate'       THEN numeric_value BETWEEN 0 AND 200 AND unit = 'L/min'
+        WHEN 'pressure'        THEN numeric_value BETWEEN 0 AND 1000 AND unit = 'kPa'
+        ELSE false END),
+    CONSTRAINT s09_volume_not_negative CHECK (
+        record_kind NOT IN ('receipt', 'dispatch', 'discrepancy') OR numeric_value >= 0)
 );
 
 CREATE INDEX ix_s09_processed_run_kind ON s09_processed_events (run_id, record_kind, observed_at DESC);

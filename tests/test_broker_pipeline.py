@@ -350,6 +350,19 @@ class S09IngestionTests(unittest.TestCase):
         self.assertIn("s09-failure-02", self.store.s09_raw)
         self.assertEqual(calls, ["s09-failure-02"])  # exactly one attempt, no retry
 
+    def test_f03_out_of_range_numbers_are_rejected_with_reason(self):
+        from sensors.main import fixture_payload, load_fixtures
+        _, payload = fixture_payload(load_fixtures(), "S09-C25")
+        for value, reason in ((-1, "tank_level must be between 0 and 1000 L"),
+                              (1000.1, "tank_level must be between 0 and 1000 L"),
+                              ("900", "value must be a finite number")):
+            with self.subTest(value=value), self.assertLogs(level="WARNING"):
+                self.deliver({**payload, "value": value})
+            self.assertEqual(self.store.s09_rejections[-1], ("s09-failure-03", reason))
+        self.assertEqual(getattr(self.store, "s09_raw", {}), {})
+        self.deliver({**payload, "value": 1000})  # upper boundary itself is valid
+        self.assertIn("s09-failure-03", self.store.s09_raw)
+
     def test_us06_x21_rejection_reason_is_recorded_without_rows(self):
         from sensors.main import fixture_payload, load_fixtures
         _, payload = fixture_payload(load_fixtures(), "S09-C21")
