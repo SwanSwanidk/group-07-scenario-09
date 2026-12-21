@@ -388,6 +388,14 @@ class S09TelemetryServiceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.service.s09_event(bad)
 
+    def test_alerts_count_and_transaction_filter(self):
+        self.repository.s09_discrepancies.return_value = [{"alert": True, "status": "TX-01 discrepancy alert: 10 L > 5 L"}]
+        result = self.service.s09_alerts("TX-01")
+        self.assertEqual((result["alerts"], result["transaction_id"]), (1, "TX-01"))
+        self.repository.s09_discrepancies.assert_called_with("local", "TX-01")
+        with self.assertRaises(ValueError):
+            self.service.s09_alerts("DROP TABLE")
+
     def test_operator_movement_gets_a_new_event_id_and_role(self):
         result = self.service.s09_record("operator", {"kind": "receipt", "transaction_id": "TX-RECEIPT-02", "volume_l": 100})
         record = self.repository.s09_record.call_args.args[0]

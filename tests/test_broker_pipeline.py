@@ -336,6 +336,14 @@ class S09IngestionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.transformer.validate_s09({k: v for k, v in dispatch.items() if k != "role"}, "TANK-01", "local")
 
+    def test_us04_discrepancy_check_is_accepted(self):
+        from sensors.main import fixture_payload, load_fixtures
+        _, payload = fixture_payload(load_fixtures(), "S09-C08")
+        self.assertEqual(self.transformer.validate_s09(payload, "TANK-01", "local"), "discrepancy")
+        for change in ({"threshold_l": -1}, {"metered_volume_l": None}, {"transaction_id": 1}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.transformer.validate_s09({**payload, **change}, "TANK-01", "local")
+
     def test_reading_on_another_device_topic_is_rejected(self):
         with self.assertLogs(level="WARNING"):
             self.deliver(self.event, topic="128-354/s09/local/telemetry/TANK-02")

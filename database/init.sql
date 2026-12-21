@@ -97,7 +97,7 @@ CREATE TABLE s09_processed_events (
     source_event_id TEXT PRIMARY KEY REFERENCES s09_raw_events (event_id) ON DELETE CASCADE,
     run_id          TEXT NOT NULL,
     device_id       TEXT NOT NULL,
-    record_kind     TEXT NOT NULL CHECK (record_kind IN ('reading', 'interlock', 'receipt', 'dispatch', 'balance')),
+    record_kind     TEXT NOT NULL CHECK (record_kind IN ('reading', 'interlock', 'receipt', 'dispatch', 'balance', 'discrepancy')),
     sensor_field    TEXT,
     numeric_value   NUMERIC,
     unit            TEXT,
@@ -175,6 +175,19 @@ BEGIN
             (source_event_id, run_id, device_id, record_kind, numeric_value, unit, status, alert, observed_at)
         VALUES (raw.event_id, raw.run_id, raw.device_id, 'interlock', v, 'kPa',
                 result, result <> 'no interlock: valves open', (p->>'timestamp')::timestamptz);
+    ELSIF p ? 'registered_volume_l' AND p ? 'metered_volume_l' AND p ? 'threshold_l' THEN
+        -- US-04 S09-G04: alert when |registered - metered| is above the threshold.
+        tx := p->>'transaction_id';
+        v := abs((p->>'registered_volume_l')::numeric - (p->>'metered_volume_l')::numeric);
+        level := (p->>'threshold_l')::numeric;
+        result := CASE WHEN v > level
+            THEN format('%s discrepancy alert: %s L > %s L', tx, s09_num(v), s09_num(level))
+            ELSE format('%s within tolerance: %s L <= %s L', tx, s09_num(v), s09_num(level)) END;
+        INSERT INTO s09_processed_events
+            (source_event_id, run_id, device_id, record_kind, numeric_value, unit, transaction_id,
+             status, alert, observed_at)
+        VALUES (raw.event_id, raw.run_id, raw.device_id, 'discrepancy', v, 'L', tx,
+                result, v > level, (p->>'timestamp')::timestamptz);
     ELSIF p->>'kind' IN ('receipt', 'dispatch') THEN
         -- US-03 S09-G01 / S09-G03: register one movement. alert = not counted.
         tx := p->>'transaction_id';

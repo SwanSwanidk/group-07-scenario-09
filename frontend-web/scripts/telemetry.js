@@ -191,3 +191,31 @@ document.querySelector('#oil-transaction').addEventListener('submit', async even
 });
 oilRefreshTransactions();
 setInterval(oilRefreshTransactions, 5000);
+
+// ===== S09 discrepancy alerts (US-04, Aung) ===================================
+const oilAlertItem = row => `<li class="${row.alert ? 'oil-alert' : ''}">${esc(row.status)} <span class="oil-id">(event <code>${esc(row.source_event_id)}</code>)</span></li>`;
+
+async function oilRefreshAlerts() {
+  try {
+    const data = await get('/s09/alerts');
+    document.querySelector('#oil-alert-summary').textContent = data.alerts ? `${data.alerts} open discrepancy alert(s) in run ${data.run_id}:` : 'No discrepancy alerts in this run.';
+    document.querySelector('#oil-alert-list').innerHTML = data.items.filter(row => row.alert).map(oilAlertItem).join('');
+  } catch (failure) {
+    document.querySelector('#oil-alert-summary').textContent = `Could not refresh alerts: ${failure.message}`;
+  }
+}
+
+document.querySelector('#oil-alert-lookup').addEventListener('submit', async event => {
+  event.preventDefault();
+  const result = document.querySelector('#oil-alert-result');
+  const transactionId = document.querySelector('#oil-alert-tx').value.trim();
+  try {
+    const data = await get('/s09/alerts', {transaction_id: transactionId});
+    result.innerHTML = data.items.length ? `<ul class="oil-alert-list">${data.items.map(oilAlertItem).join('')}</ul>` :
+      `<p>No discrepancy check recorded for ${esc(transactionId)}.</p>`;
+  } catch (failure) {
+    result.innerHTML = `<p class="oil-error">Check failed: ${esc(failure.message)}</p>`;
+  }
+});
+oilRefreshAlerts();
+setInterval(oilRefreshAlerts, 5000);

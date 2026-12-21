@@ -71,6 +71,14 @@ class EventTransformer:
             self.s09_number(raw, "pressure_kpa")
             self.s09_number(raw, "tank_level_l")
             return "interlock"
+        if "registered_volume_l" in raw or "metered_volume_l" in raw:
+            # US-04 S09-X08: registered vs metered volume for one transaction.
+            if type(raw.get("transaction_id")) is not str or not S09_TRANSACTION_ID.fullmatch(raw["transaction_id"]):
+                raise ValueError("transaction_id must be a synthetic ID such as TX-01")
+            for key in ("registered_volume_l", "metered_volume_l", "threshold_l"):
+                if self.s09_number(raw, key) < 0:
+                    raise ValueError(f"{key} must not be negative")
+            return "discrepancy"
         if "kind" in raw:
             return self._s09_transaction(raw)
         if "opening_l" in raw or "receipt_l" in raw or "dispatch_l" in raw:

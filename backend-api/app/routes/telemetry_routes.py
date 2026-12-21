@@ -25,6 +25,7 @@ class TelemetryRoutes:
         self.router.add_api_route("/s09/latest", self.s09_latest, methods=["GET"])
         self.router.add_api_route("/s09/transactions", self.s09_transactions, methods=["GET"])
         self.router.add_api_route("/s09/transactions", self.s09_record, methods=["POST"], status_code=201)
+        self.router.add_api_route("/s09/alerts", self.s09_alerts, methods=["GET"])
 
     def health(self):
         """Check the API and its database."""
@@ -37,6 +38,10 @@ class TelemetryRoutes:
     def s09_latest(self):
         """Latest processed TANK-01 reading for each field in this run."""
         return self.service.s09_latest()
+
+    def s09_alerts(self, transaction_id: str | None = Query(None, max_length=43)):
+        """Discrepancy alerts; ?transaction_id=TX-01 answers one transaction."""
+        return self.service.s09_alerts(transaction_id)
 
     def s09_transactions(self):
         """Registered movements and the balance from stored transactions."""

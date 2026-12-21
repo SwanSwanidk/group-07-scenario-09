@@ -100,3 +100,15 @@ class TelemetryRepository:
                          " VALUES (%s, %s, %s, 'api', NULL, %s)",
                          (payload["event_id"], payload["run_id"], payload["device_id"], Jsonb(payload)))
             return conn.execute("SELECT s09_process(%s) AS status", (payload["event_id"],)).fetchone()["status"]
+
+    # --- S09 discrepancy alerts (US-04, Aung) ------------------------------
+    def s09_discrepancies(self, run_id, transaction_id=None):
+        """Discrepancy checks for this run, alerts first, newest first."""
+        query = ("SELECT " + self.S09_PROCESSED_COLUMNS + " FROM s09_processed_events"
+                 " WHERE run_id = %s AND record_kind = 'discrepancy'")
+        args = [run_id]
+        if transaction_id is not None:
+            query += " AND transaction_id = %s"
+            args.append(transaction_id)
+        with self._connection() as conn:
+            return conn.execute(query + " ORDER BY alert DESC, processed_at DESC LIMIT 100", args).fetchall()

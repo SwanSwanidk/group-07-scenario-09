@@ -75,3 +75,11 @@ class TelemetryService:
         record = dict(event_id=str(uuid4()), run_id=S09_RUN_ID, device_id="TANK-01",
                       timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), role=role, **payload)
         return dict(event_id=record["event_id"], status=self.repository.s09_record(record))
+
+    # --- S09 discrepancy alerts (US-04, Aung) ------------------------------
+    def s09_alerts(self, transaction_id=None):
+        if transaction_id is not None and not S09_TRANSACTION_ID.fullmatch(transaction_id):
+            raise ValueError("transaction_id must be a synthetic ID such as TX-01")
+        items = self.repository.s09_discrepancies(S09_RUN_ID, transaction_id)
+        return dict(run_id=S09_RUN_ID, transaction_id=transaction_id, items=items,
+                    alerts=sum(1 for item in items if item["alert"]), checked_at=datetime.now(timezone.utc))

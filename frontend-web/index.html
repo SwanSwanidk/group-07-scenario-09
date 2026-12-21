@@ -18,6 +18,14 @@
   <p id="oil-token-help">The token stays in this page's memory only; it is not saved.</p>
   <p id="oil-command-message" role="status" aria-live="polite"></p>
   <div class="table-wrap"><table id="oil-actuators"><caption>TANK-01 actuators — refreshed every 2 seconds</caption><thead><tr><th scope="col">Actuator</th><th scope="col">Reported state</th><th scope="col">Latest command</th><th scope="col">Send</th></tr></thead><tbody id="oil-actuator-rows"></tbody></table></div>
+  <h3>Discrepancy alerts</h3>
+  <form id="oil-alert-lookup" class="oil-form">
+    <div><label for="oil-alert-tx">Find a transaction</label><input id="oil-alert-tx" required pattern="TX-[A-Z0-9\-]{1,40}" placeholder="TX-01" autocapitalize="characters" spellcheck="false"></div>
+    <button type="submit">Check transaction</button>
+  </form>
+  <div id="oil-alert-result" role="status" aria-live="polite"></div>
+  <p id="oil-alert-summary" role="status" aria-live="polite">Alerts: checking…</p>
+  <ul id="oil-alert-list" class="oil-alert-list"></ul>
   <h3>Receipts, dispatches and balance</h3>
   <p id="oil-balance" role="status" aria-live="polite">Balance: checking…</p>
   <form id="oil-transaction" class="oil-form">
