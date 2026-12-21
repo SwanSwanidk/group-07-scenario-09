@@ -88,7 +88,10 @@ CREATE TABLE s09_raw_events (
     source      TEXT NOT NULL CHECK (source IN ('mqtt', 'api')),
     topic       TEXT,
     payload     JSONB NOT NULL,
-    received_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+    received_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    -- F-01: repeated deliveries of the same event_id are counted, not stored again.
+    duplicate_count   INTEGER NOT NULL DEFAULT 0 CHECK (duplicate_count >= 0),
+    last_duplicate_at TIMESTAMPTZ
 );
 
 CREATE INDEX ix_s09_raw_run_time ON s09_raw_events (run_id, received_at);

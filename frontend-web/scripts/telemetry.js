@@ -52,6 +52,7 @@ function oilEventView(data) {
   const rows = [
     ['Source event ID', esc(data.event_id)],
     ['Raw row', raw ? `present — received ${timeMarkup(raw.received_at)} via ${esc(raw.source)}` : 'absent'],
+    ...(raw?.duplicate_count ? [['Duplicates', `${esc(raw.duplicate_count)} repeated delivery(ies) recorded and ignored; last ${timeMarkup(raw.last_duplicate_at)}`]] : []),
     ['SQL row', sql ? `present — processed ${timeMarkup(sql.processed_at)}` : 'absent'],
   ];
   if (sql) rows.push(['Device', esc(sql.device_id)], ['Record', esc(sql.sensor_field || sql.record_kind)],

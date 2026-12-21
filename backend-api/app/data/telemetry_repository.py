@@ -67,7 +67,8 @@ class TelemetryRepository:
     def s09_event(self, event_id):
         """Return the raw row and the typed row for one source event ID."""
         with self._connection() as conn:
-            raw = conn.execute("SELECT event_id, run_id, device_id, source, topic, payload, received_at "
+            raw = conn.execute("SELECT event_id, run_id, device_id, source, topic, payload, received_at, "
+                               "duplicate_count, last_duplicate_at "
                                "FROM s09_raw_events WHERE event_id = %s", (event_id,)).fetchone()
             processed = conn.execute("SELECT " + self.S09_PROCESSED_COLUMNS + " FROM s09_processed_events "
                                      "WHERE source_event_id = %s", (event_id,)).fetchone()

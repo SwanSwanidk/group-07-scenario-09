@@ -87,6 +87,8 @@ def inject(argv: list[str]) -> int:
     parser.add_argument("--event-id", help="replace the fixture event_id (for a rerun)")
     parser.add_argument("--set", action="append", default=[], metavar="FIELD=JSON",
                         help="override one field for a boundary test, e.g. --set value=899 (repeatable)")
+    parser.add_argument("--repeat", type=int, default=1, choices=range(1, 6), metavar="N",
+                        help="F-01: publish the same event_id N times (1-5)")
     parser.add_argument("--raw", action="store_true",
                         help="US-06: send the fixture text with its value made unparseable (malformed JSON)")
     args = parser.parse_args(argv)
@@ -103,14 +105,15 @@ def inject(argv: list[str]) -> int:
             print(json.dumps({"fixture": fixture_id, "published": False, "error": "private broker unavailable"}))
             return 2
         body = malformed(payload) if args.raw else payload
-        published = sensor.publish_payload(body)
+        # F-01: identical deliveries keep the same event_id; QoS 1 may also do this.
+        published = all(sensor.publish_payload(body) for _ in range(args.repeat))
         # Give QoS 1 time to complete before the process exits.
         time.sleep(1)
     finally:
         sensor.stop()
     print(json.dumps({"fixture": fixture_id, "event_id": payload.get("event_id"),
                       "device_id": payload.get("device_id"), "run_id": S09_RUN_ID,
-                      "topic": sensor.topic, "published": published}))
+                      "topic": sensor.topic, "copies": args.repeat, "published": published}))
     return 0 if published else 1
 
 

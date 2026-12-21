@@ -42,6 +42,7 @@ class MemoryStore:
     def s09_accept_raw(self, raw, topic):
         raws = self.__dict__.setdefault("s09_raw", {})
         if raw["event_id"] in raws:
+            self.__dict__.setdefault("s09_duplicates", []).append(raw["event_id"])
             return False
         raws[raw["event_id"]] = (raw, topic)
         return True
@@ -320,6 +321,19 @@ class S09IngestionTests(unittest.TestCase):
                 self.assertIn('"rejected"', logs.output[0])
         self.assertEqual(getattr(self.store, "s09_raw", {}), {})
         self.assertEqual(len(self.store.s09_rejections), len(cases))
+
+    def test_f01_same_event_twice_gives_one_raw_and_one_sql_row(self):
+        from sensors.main import fixture_payload, load_fixtures
+        _, payload = fixture_payload(load_fixtures(), "S09-C23")
+        processed = []
+        original = self.store.s09_process
+        self.store.s09_process = lambda event_id: processed.append(event_id) or original(event_id)
+        self.deliver(payload)
+        with self.assertLogs(level="WARNING") as logs:
+            self.deliver(payload)
+        self.assertIn('"duplicate"', logs.output[0])
+        self.assertEqual((list(self.store.s09_raw), processed, self.store.s09_duplicates),
+                         (["s09-failure-01"], ["s09-failure-01"], ["s09-failure-01"]))
 
     def test_us06_x21_rejection_reason_is_recorded_without_rows(self):
         from sensors.main import fixture_payload, load_fixtures

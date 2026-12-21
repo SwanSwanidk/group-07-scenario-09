@@ -40,13 +40,20 @@ class Database:
 
     # --- S09 Oil Registration (US-01, Zay) ---------------------------------
     def s09_accept_raw(self, raw, topic):
-        """Commit one accepted raw envelope; return False if the ID exists."""
+        """Commit one accepted raw envelope; return False if the ID exists.
+
+        F-01: a repeated event_id only increments duplicate_count. The first
+        payload is kept, and no second SQL row is processed.
+        """
         with self.pool.connection() as conn:
             row = conn.execute("""INSERT INTO s09_raw_events (event_id, run_id, device_id, source, topic, payload)
                 VALUES (%s, %s, %s, 'mqtt', %s, %s)
-                ON CONFLICT (event_id) DO NOTHING RETURNING event_id""",
+                ON CONFLICT (event_id) DO UPDATE
+                    SET duplicate_count = s09_raw_events.duplicate_count + 1,
+                        last_duplicate_at = clock_timestamp()
+                RETURNING (xmax = 0) AS inserted""",
                 (raw["event_id"], raw["run_id"], raw["device_id"], topic, Jsonb(raw))).fetchone()
-        return row is not None
+        return bool(row[0])
 
     def s09_process(self, event_id):
         """Ask PostgreSQL (Thein's s09_process) to write the typed row."""

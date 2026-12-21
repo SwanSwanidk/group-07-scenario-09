@@ -50,7 +50,9 @@ class Worker:
                                       "error_type": type(exc).__name__}))
             return
         if not inserted:
-            logging.warning(json.dumps({"s09": "duplicate", "event_id": event_id}))
+            # F-01: duplicate recorded (duplicate_count) without a duplicate effect.
+            logging.warning(json.dumps({"s09": "duplicate", "event_id": event_id,
+                                        "result": "duplicate_count incremented; no second SQL row"}))
             return
         try:
             status = self.store.s09_process(event_id)
