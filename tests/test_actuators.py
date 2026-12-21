@@ -37,7 +37,8 @@ class ActuatorTests(unittest.TestCase):
 
     def test_six_clients_and_supported_own_types(self):
         devices = create_actuators(self.registration)
-        self.assertEqual([a.id for a in devices], ["ac1", "ac2", "ac3", "ac4", "f1", "f2"])
+        self.assertEqual([a.id for a in devices], ["ac1", "ac2", "ac3", "ac4", "f1", "f2",
+                                                   "COOL-01", "INLET-01", "PUMP-01", "SAFETY-01"])
         for cls, device_id in ((Actuator, "t1"), (AirConditioner, "f1"), (Fan, "ac1"), (Actuator, [])):
             with self.assertRaises(ValueError):
                 cls(device_id)

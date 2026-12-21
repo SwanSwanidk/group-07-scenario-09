@@ -64,7 +64,12 @@ class EventTransformer:
         if "sensor_field" in raw:
             self._s09_reading(raw)
             return "reading"
-        raise ValueError("Unknown S09 record: expected sensor_field")
+        if "pressure_kpa" in raw or "tank_level_l" in raw:
+            # US-02 S09-X09: combined safety interlock check.
+            self.s09_number(raw, "pressure_kpa")
+            self.s09_number(raw, "tank_level_l")
+            return "interlock"
+        raise ValueError("Unknown S09 record: expected sensor_field or an interlock check")
 
     @staticmethod
     def s09_timestamp(value):

@@ -203,6 +203,9 @@ class Environment:
                 return
 
             now = self._clock()
+            if device_id == "INLET-01":
+                # Fill up to now with the old inlet state before switching.
+                self._advance_tank(now)
             room = self._device_room[device_id]
             previous = {}
             for sensor_id in self._rooms[room]:
@@ -215,23 +218,41 @@ class Environment:
                 if profile != self._profile(room, DEVICE_REGISTRY[sensor_id].metric):
                     self._updated[sensor_id] = now
 
+    def _engaged(self, actuator_id: str) -> bool:
+        """True only after the actuator reported its engaged state (US-02)."""
+
+        return self._states.get(actuator_id) is True
+
     def _advance_tank(self, now: float) -> None:
-        """Add oil for each completed tick (called with the lock held)."""
+        """Apply completed ticks with the current inlet state (lock held).
+
+        B01: while INLET-01 is closed, the tank level cannot increase.
+        """
 
         ticks = int(max(0, now - self._tank_updated) // TANK_TICK_SECONDS)
         if not ticks:
             return
         self._tank_updated += ticks * TANK_TICK_SECONDS
-        self._tank_level = min(TANK_CAPACITY_L, self._tank_level + ticks * TANK_FILL_STEP_L)
+        if not self._engaged("INLET-01"):
+            self._tank_level = min(TANK_CAPACITY_L, self._tank_level + ticks * TANK_FILL_STEP_L)
 
     def _tank_reading(self) -> dict:
         """Return the four TANK-01 process values (called with the lock held)."""
 
         self._advance_tank(self._clock())
+        # B02: cooling on lowers oil temperature by 2 deg C.
+        temperature = TANK_START["oil_temperature"] - (2.0 if self._engaged("COOL-01") else 0.0)
+        # B04 has priority over B03: a closed safety valve stops all transfer flow.
+        if self._engaged("SAFETY-01"):
+            flow = 0.0
+        elif self._engaged("PUMP-01"):
+            flow = 20.0
+        else:
+            flow = TANK_START["flow_rate"]
         return {
             "tank_level": round(self._tank_level, 1),
-            "oil_temperature": TANK_START["oil_temperature"],
-            "flow_rate": TANK_START["flow_rate"],
+            "oil_temperature": temperature,
+            "flow_rate": flow,
             "pressure": TANK_START["pressure"],
         }
 

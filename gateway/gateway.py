@@ -9,8 +9,12 @@ import uuid
 
 import paho.mqtt.client as mqtt
 
-from configurations.constants import APPLICATION_IN, APPLICATION_OUT, S09_RUN_ID, TOPIC_ROOT, s09_client_id, s09_topic
-from configurations.device_registry import ACTUATOR_IDS, SENSOR_METRICS, S09_TANK_ID, parse_application_command, parse_actuator_status, sensor_matches
+from datetime import datetime, timezone
+
+from configurations.constants import APPLICATION_IN, APPLICATION_OUT, S09_COMMAND_FILTER, S09_NAMESPACE, S09_RUN_ID, TOPIC_ROOT, s09_client_id, s09_topic
+from configurations.device_registry import (ACTUATOR_IDS, SENSOR_METRICS, S09_ACTUATOR_IDS, S09_EFFECTS, S09_STATE_LABELS,
+                                            S09_TANK_ID, parse_application_command, parse_actuator_status,
+                                            parse_s09_command, sensor_matches)
 from mqtt_connection import MqttConnection
 from registration_client import RegistrationClient
 
@@ -56,6 +60,7 @@ class Gateway:
 
     def _on_public_connect(self, client: mqtt.Client) -> None:
         client.subscribe(APPLICATION_IN, qos=1)
+        client.subscribe(S09_COMMAND_FILTER, qos=1)
 
     def _send(self, data: dict) -> None:
         # All application-facing events share the /out topic as JSON text.
@@ -69,8 +74,12 @@ class Gateway:
 
     def _on_public_message(self, client: mqtt.Client, message: mqtt.MQTTMessage) -> None:
         # Public clients can request commands, but cannot supply sensor readings.
-        if message.topic == APPLICATION_IN and not getattr(message, "retain", False):
+        if getattr(message, "retain", False):
+            return
+        if message.topic == APPLICATION_IN:
             self._handle_command(message.payload)
+        elif message.topic.startswith(f"{S09_NAMESPACE}/command/"):
+            self._handle_s09_command(message.topic.rsplit("/", 1)[1], message.payload)
 
     def _on_private_message(self, client: mqtt.Client, message: mqtt.MQTTMessage) -> None:
         # A device route has four parts: my-house / gw / device ID / metric.
@@ -117,6 +126,9 @@ class Gateway:
                 status = parse_actuator_status(payload)
             except ValueError:
                 return
+            if device_id in S09_ACTUATOR_IDS:
+                self._send_s09_state(device_id, status)
+                return
             # Status is the actuator's reported value, not proof that a prior
             # command was delivered just because the Gateway published it.
             self.statuses[device_id] = status["value"]
@@ -151,6 +163,60 @@ class Gateway:
             logger.info("Queued S09 telemetry event_id=%s topic=%s", event_id, topic)
         else:
             logger.error("S09 telemetry publication failed event_id=%s rc=%s", event_id, result.rc)
+
+    @staticmethod
+    def _utc_now() -> str:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _publish_s09_state(self, report: dict) -> None:
+        topic = s09_topic("state", S09_TANK_ID)
+        self.public_mqtt.client.publish(topic, json.dumps(report), qos=1)
+        logger.info("S09 state %s event_id=%s command_id=%s", report.get("type"),
+                    report.get("event_id"), report.get("command_id"))
+
+    def _handle_s09_command(self, topic_device: str, payload: bytes) -> None:
+        """US-02: map one authorised TANK-01 command to its actuator."""
+
+        data = None
+        try:
+            data = json.loads(payload)
+            actuator_id, value = parse_s09_command(topic_device, data, S09_RUN_ID)
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
+            command_id = data.get("command_id") if isinstance(data, dict) else None
+            self._publish_s09_state({"type": "command_rejected", "event_id": str(uuid.uuid4()), "run_id": S09_RUN_ID,
+                                     "device_id": S09_TANK_ID, "command_id": command_id if isinstance(command_id, str) else None,
+                                     "reason": str(exc), "timestamp": self._utc_now()})
+            return
+        if not self.registration.admits(actuator_id):
+            self._publish_s09_state({"type": "command_rejected", "event_id": str(uuid.uuid4()), "run_id": S09_RUN_ID,
+                                     "device_id": S09_TANK_ID, "command_id": data["command_id"],
+                                     "reason": f"{actuator_id} registration is unavailable", "timestamp": self._utc_now()})
+            return
+        # The actuator receives the same set_power shape as the home devices.
+        self.private_mqtt.client.publish(f"{TOPIC_ROOT}/{actuator_id}/command",
+                                         json.dumps({"command": "set_power", "value": value,
+                                                     "command_id": data["command_id"]}), qos=1)
+        logger.info("S09 command %s -> %s=%s command_id=%s", data["command"], actuator_id, value, data["command_id"])
+
+    def _send_s09_state(self, actuator_id: str, status: dict) -> None:
+        """Relay an actuator's own report as TANK-01 reported state.
+
+        The state is what the actuator says it applied, never the command.
+        """
+
+        value = status["value"]
+        self._publish_s09_state({
+            "type": "state",
+            "event_id": status.get("report_id") or str(uuid.uuid4()),
+            "run_id": S09_RUN_ID,
+            "device_id": S09_TANK_ID,
+            "actuator_id": actuator_id,
+            "state": S09_STATE_LABELS[actuator_id][value],
+            "effect": S09_EFFECTS[actuator_id][value],
+            "command_id": status.get("command_id"),
+            "timestamp": self._utc_now(),
+            **{key: status[key] for key in ("value", "report_id", "session_id", "sequence", "environment_sync") if key in status},
+        })
 
     @staticmethod
     def _valid_sensor_message(device_id: str, metric: str, payload: object) -> bool:

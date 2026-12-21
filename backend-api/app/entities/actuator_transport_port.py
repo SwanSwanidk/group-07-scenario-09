@@ -9,3 +9,6 @@ class ActuatorTransportPort(Protocol):
     def publish(self, payload: dict, timeout: float) -> bool:
         """Wait at most timeout seconds for broker acknowledgement, off callbacks."""
         ...
+    def publish_s09(self, payload: dict, timeout: float) -> bool:
+        """Publish an S09 command on the run-scoped command topic."""
+        ...

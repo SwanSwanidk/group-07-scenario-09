@@ -36,6 +36,30 @@ class S09TankEnvironmentTests(unittest.TestCase):
         self.now = 10_000
         self.assertEqual(self.environment.get_telemetry_value("TANK-01")["tank_level"], 1000.0)
 
+    def tank(self):
+        return self.environment.get_telemetry_value("TANK-01")
+
+    def test_b01_closed_inlet_stops_the_level_rising(self):
+        self.now = 40
+        self.environment.set_actuator_state("INLET-01", True)
+        self.now = 400
+        self.assertEqual(self.tank()["tank_level"], 900.0)
+        self.environment.set_actuator_state("INLET-01", False)
+        self.now = 410
+        self.assertEqual(self.tank()["tank_level"], 905.0)
+
+    def test_b02_to_b04_effects_follow_reported_actuator_state(self):
+        self.environment.set_actuator_state("COOL-01", True)
+        self.assertEqual(self.tank()["oil_temperature"], 40.0)
+        self.environment.set_actuator_state("PUMP-01", True)
+        self.assertEqual(self.tank()["flow_rate"], 20.0)
+        self.environment.set_actuator_state("SAFETY-01", True)
+        self.assertEqual(self.tank()["flow_rate"], 0.0)
+        self.environment.set_actuator_state("SAFETY-01", False)
+        self.assertEqual(self.tank()["flow_rate"], 20.0)
+        self.environment.set_actuator_state("COOL-01", False)
+        self.assertEqual(self.tank()["oil_temperature"], 42.0)
+
     def test_injector_preserves_fixture_event_and_device_ids(self):
         from sensors.main import fixture_payload, load_fixtures
         cases = load_fixtures()
@@ -45,6 +69,15 @@ class S09TankEnvironmentTests(unittest.TestCase):
         self.assertEqual(payload["run_id"], "local")
         with self.assertRaises(ValueError):
             fixture_payload(cases, "S09-X22")  # a command fixture is not telemetry
+
+    def test_boundary_override_keeps_identity(self):
+        from sensors.main import apply_override
+        payload = {"event_id": "e", "value": 900}
+        apply_override(payload, "value=899")
+        apply_override(payload, "unit=L")
+        self.assertEqual(payload, {"event_id": "e", "value": 899, "unit": "L"})
+        with self.assertRaises(ValueError):
+            apply_override(payload, "event_id=other")
 
 
 class EnvironmentProfilesTests(unittest.TestCase):

@@ -63,15 +63,30 @@ def fixture_payload(cases: dict, target: str) -> tuple[str, dict]:
     return fixture_id, payload
 
 
+def apply_override(payload: dict, item: str) -> None:
+    """--set value=899 stores the number 899; --set value=bad stores text."""
+    field, separator, text = item.partition("=")
+    if not separator or not field or field in ("event_id", "device_id", "run_id"):
+        raise ValueError("--set needs FIELD=VALUE and cannot change event_id, device_id or run_id")
+    try:
+        payload[field] = json.loads(text)
+    except json.JSONDecodeError:
+        payload[field] = text
+
+
 def inject(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m sensors.main inject",
                                      description="Publish one S09 fixture through the private broker and Gateway.")
     parser.add_argument("target", help="case ID (S09-C20) or fixture ID (S09-X20)")
     parser.add_argument("--event-id", help="replace the fixture event_id (for a rerun)")
+    parser.add_argument("--set", action="append", default=[], metavar="FIELD=JSON",
+                        help="override one field for a boundary test, e.g. --set value=899 (repeatable)")
     args = parser.parse_args(argv)
     fixture_id, payload = fixture_payload(load_fixtures(), args.target)
     if args.event_id:
         payload["event_id"] = args.event_id
+    for item in args.set:
+        apply_override(payload, item)
 
     sensor = TankSensor(S09_TANK_ID, client_id=f"s09-{S09_RUN_ID}-injector")
     sensor.start()

@@ -71,6 +71,11 @@ DEVICE_REGISTRY: Mapping[str, DeviceSpec] = MappingProxyType({
     "f2": _actuator(),
     # S09 Oil Registration: one synthetic tank publishes four process values.
     "TANK-01": _sensor("tank"),
+    # S09 actuators: set_power true means "engaged" (closed / on / high / closed).
+    "INLET-01": _actuator(),
+    "COOL-01": _actuator(),
+    "PUMP-01": _actuator(),
+    "SAFETY-01": _actuator(),
 })
 
 # S09 tank fields and the only unit accepted for each one.
@@ -81,6 +86,34 @@ S09_FIELDS = MappingProxyType({
     "flow_rate": "L/min",
     "pressure": "kPa",
 })
+
+# US-02: operator command -> (actuator, engaged value). Fixture names first.
+S09_COMMANDS = MappingProxyType({
+    "close inlet": ("INLET-01", True),
+    "open inlet": ("INLET-01", False),
+    "cool": ("COOL-01", True),
+    "stop cooling": ("COOL-01", False),
+    "increase pump speed": ("PUMP-01", True),
+    "normal pump speed": ("PUMP-01", False),
+    "close safety valve": ("SAFETY-01", True),
+    "open safety valve": ("SAFETY-01", False),
+})
+S09_ACTUATOR_IDS = frozenset(actuator for actuator, _ in S09_COMMANDS.values())
+# Reported state label for engaged=False / engaged=True.
+S09_STATE_LABELS = MappingProxyType({
+    "INLET-01": ("open", "closed"),
+    "COOL-01": ("off", "on"),
+    "PUMP-01": ("normal", "high"),
+    "SAFETY-01": ("open", "closed"),
+})
+# Simulated effect that the Environment applies for each reported state.
+S09_EFFECTS = MappingProxyType({
+    "INLET-01": ("tank level rises while the inlet is open", "tank level cannot increase"),
+    "COOL-01": ("oil temperature stays at 42 deg C", "oil temperature falls by 2 deg C"),
+    "PUMP-01": ("flow stays at 15 L/min", "flow rises to 20 L/min"),
+    "SAFETY-01": ("transfer flow continues", "transfer flow becomes 0 L/min"),
+})
+S09_COMMAND_FIELDS = frozenset(("event_id", "command_id", "run_id", "device_id", "command", "role", "issued_at"))
 
 # Collect each sensor metric once. dict.fromkeys preserves first-seen order;
 # the Gateway uses these names to build its MQTT subscription filters.
@@ -157,6 +190,30 @@ def parse_device_command(device_id: str, payload: object) -> tuple[str, bool]:
     return command, value
 
 
+def parse_s09_command(topic_device: str, payload: object, run_id: str) -> tuple[str, bool]:
+    """Validate a Backend-to-Gateway S09 command; return (actuator, value).
+
+    The command's event_id is its command_id, so the later state report can
+    point back to the exact command event.
+    """
+    if type(payload) is not dict or set(payload) != S09_COMMAND_FIELDS:
+        raise ValueError("Expected event_id, command_id, run_id, device_id, command, role and issued_at")
+    if payload["device_id"] != S09_TANK_ID or topic_device != S09_TANK_ID:
+        raise ValueError("S09 commands must target TANK-01 on its own topic")
+    if payload["run_id"] != run_id:
+        raise ValueError("Command run_id is outside this run")
+    validate_uuid(payload["command_id"])
+    if payload["event_id"] != payload["command_id"]:
+        raise ValueError("Command event_id must equal command_id")
+    if payload["role"] != "operator":
+        raise ValueError("Only the operator role may issue S09 commands")
+    if type(payload["command"]) is not str or payload["command"] not in S09_COMMANDS:
+        raise ValueError("Unsupported S09 command")
+    if type(payload["issued_at"]) is not str:
+        raise ValueError("issued_at must be ISO 8601 text")
+    return S09_COMMANDS[payload["command"]]
+
+
 def validate_uuid(value: object) -> None:
     if type(value) is not str:
         raise ValueError("Expected UUID string")
@@ -212,8 +269,10 @@ def catalogue_entry(device_id: str) -> dict:
     spec = DEVICE_REGISTRY[device_id]
     sensor_types = {"temperature": "temperature_sensor", "pm25": "pm25_sensor",
                     "smoke": "smoke_sensor", "leak": "gas_leak_sensor", "tank": "oil_tank"}
+    actuator_types = {"INLET-01": "inlet_valve", "COOL-01": "cooling_system",
+                      "PUMP-01": "pump", "SAFETY-01": "safety_shutoff_valve"}
     device_type = (sensor_types[spec.metric] if spec.kind == "sensor" else
-                   "air_conditioner" if device_id.startswith("ac") else "fan")
+                   actuator_types.get(device_id) or ("air_conditioner" if device_id.startswith("ac") else "fan"))
     entry = dict(device_id=device_id, kind=spec.kind, device_type=device_type,
                  metric=spec.metric, commands={name: list(command.allowed_values)
                                              for name, command in spec.commands.items()},
