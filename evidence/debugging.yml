@@ -14,7 +14,7 @@
     },
     {
       "id": "F-02",
-      "student_id": "6804860016",
+      "student_id": "6804860018",
       "trigger": "S09-X24: s09_write_faults row for s09-failure-02, inject S09-C24, delete the fault row, then inject the fresh ID s09-failure-02-fresh.",
       "observed": "TODO-OBSERVED: observer lines (topic, time, event ID), raw and SQL query results, service status, API response and log lines you actually saw.",
       "diagnosis": "TODO-OBSERVED: where in the flow the failure appeared and why, from your observations.",
@@ -26,7 +26,7 @@
     },
     {
       "id": "F-03",
-      "student_id": "6804860006",
+      "student_id": "6804860018",
       "trigger": "S09-X25 via 'inject S09-C25 --set value=-1': invalid numeric tank_level.",
       "observed": "TODO-OBSERVED: observer lines (topic, time, event ID), raw and SQL query results, service status, API response and log lines you actually saw.",
       "diagnosis": "TODO-OBSERVED: where in the flow the failure appeared and why, from your observations.",
@@ -38,7 +38,7 @@
     },
     {
       "id": "F-04",
-      "student_id": "6704864036",
+      "student_id": "6704864018",
       "trigger": "S09-X26: inject S09-C26, read it, then 'docker compose stop postgres', read again, restart and read again.",
       "observed": "TODO-OBSERVED: observer lines (topic, time, event ID), raw and SQL query results, service status, API response and log lines you actually saw.",
       "diagnosis": "TODO-OBSERVED: where in the flow the failure appeared and why, from your observations.",
