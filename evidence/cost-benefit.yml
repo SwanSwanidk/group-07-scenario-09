@@ -10,13 +10,13 @@
   "baseline": {
     "value": 8.5,
     "unit": "s",
-    "source": "Stopwatch observation reported by Phone Myat Htut",
+    "source": "Original US-07 stopwatch observation reported by Phone Myat Htut.",
     "kind": "measured"
   },
   "prototype": {
     "value": 12.8,
     "unit": "s",
-    "source": "Stopwatch observation reported by Phone Myat Htut",
+    "source": "Original US-07 stopwatch observation reported by Phone Myat Htut.",
     "kind": "measured"
   },
   "one_time_cost": {
@@ -30,10 +30,11 @@
     "source": "Deployment and operating costs not yet established."
   },
   "assumptions": [
-    "The correct answer is a 10 L discrepancy alert for TX-01.",
-    "The prototype took 4.3 seconds longer in the observed trial.",
-    "Task familiarity and browser navigation may influence the comparison.",
-    "A single observation is insufficient to establish general time savings."
+    "The correct answer for both methods is a 10 L discrepancy alert for TX-01.",
+    "Original trial (Phone): manual baseline 8.5 s; prototype 12.8 s; prototype minus baseline = +4.3 s. The prototype was slower in this observation. Phone's original contribution is retained and credited.",
+    "Additional trial (2026-12-24; student 6804860018): manual baseline 43.8 s; prototype lookup 14.8 s; prototype minus baseline = -29.0 s. The prototype was faster in this separate recorded trial. The operator role was recorded as Operator; no name is included.",
+    "The two recorded trials produced different results. They are reported separately and do not establish that the prototype will consistently be faster for other operators or repeated tasks.",
+    "The run guide specifies that the same operator must perform both the manual and prototype methods and must not be the person who prepared the task. The available notes record the role as Operator but do not identify the person or independently confirm whether that person prepared the task."
   ],
   "difference": 4.3,
   "annual_benefit": null,
