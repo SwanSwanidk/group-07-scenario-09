@@ -14,7 +14,7 @@
       "reason": "I used the suggested structure but checked each result against my actual run evidence. I kept the screenshots folder and S09-notes.txt in Downloads, outside the project, and did not treat the notes file as a submission file. The prompt_excerpt is a professional paraphrase of the request, not a verbatim quotation.",
       "output_used": "S09-notes.txt as an external working note and structured summaries for the existing group evidence files.",
       "verification_method": "Compared the summaries with the supplied test PDFs, screenshot evidence, raw MQTT lines and SQL outputs. I also ran git diff --check and python tools/validate.py --examples locally.",
-      "verification_result": "The working notes covered US-01 to US-07 and F-01 to F-04. git diff --check returned no whitespace errors and example validation passed. The full project check later stopped at 'Individual evidence does not match roster', so full validation is still pending.",
+      "verification_result": "The working notes covered US-01 to US-07 and F-01 to F-04. git diff --check returned no whitespace errors and example validation passed. The full authored-evidence validation and project checks subsequently passed locally after the individual evidence files were completed.",
       "evidence_refs": [
         "README.md",
         "SCENARIO.md",
@@ -35,14 +35,13 @@
       "prompt_excerpt": "Paraphrased prompt summary (not a verbatim quotation): Please prepare a complete replacement for evidence/debugging.yml using the project’s existing schema and the observed F-01 through F-04 test results. Preserve contributor attribution, use valid repository evidence references, and check compatibility with the existing project validator.",
       "response_excerpt": "The final debugging file should contain one record for each of F-01, F-02, F-03 and F-04, with the final observed results and the correct contributor ID.",
       "decision": "adapted",
-      "reason": "I used the draft as a starting point, then checked the actual validator. I rejected the eight-record version because the unchanged validator requires unique failure IDs, and retained Phone's earlier rehearsal in its separate rehearsal file. The prompt_excerpt is a professional paraphrase of the request, not a verbatim quotation.",
-      "output_used": "A four-record debugging.yml draft describing my repeated F-01 to F-04 tests, with Phone's earlier rehearsal kept separately.",
+      "reason": "I used the draft as a starting point but checked the actual validator. I rejected the eight-record version because the unchanged validator requires one record per failure ID. I preserved Phone's earlier rehearsal observations as separately attributed context in the final F-01 through F-04 records. The prompt_excerpt is a professional paraphrase of the request, not a verbatim quotation.",
+      "output_used": "A four-record debugging.yml draft describing my repeated F-01 to F-04 tests and preserving Phone's earlier rehearsal observations as separately attributed context.",
       "verification_method": "Checked the debugging schema and validator rule, checked that the evidence references point to repository files, and ran the local example validation after updating the shared records.",
-      "verification_result": "The four-record structure follows the validator's unique failure-ID requirement. The example validation passed; the full project check remains blocked by incomplete individual AI-use/reflection records.",
+      "verification_result": "The four-record structure follows the validator's unique failure-ID requirement. Example validation passed during drafting, and the full authored-evidence validation and project checks subsequently passed locally.",
       "evidence_refs": [
         "template/debugging.schema.yml",
         "tools/validate.py",
-        "evidence/rehearsal/phone-debugging-6704864004.yml",
         "evidence/debugging.yml",
         "fixtures/scenario-cases.yml"
       ],
