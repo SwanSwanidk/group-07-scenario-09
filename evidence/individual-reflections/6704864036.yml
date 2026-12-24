@@ -1,23 +1,51 @@
 {
-  "student_id": "00000001",
+  "student_id": "6704864036",
   "reflections": [
     {
       "topic": "Contribution",
-      "reflection": "Illustrative fixture contribution",
+      "reflection": "I owned the Backend API and Frontend implementation for Group 7's S09 Oil Registration system across US-01 through US-06, F-01, and F-04 (and supported US-07 timing). In US-01 I built the event lookup and latest-readings endpoints and the phone-first 390 px TANK-01 view. In US-02 I added constant-time SHA-256 operator token verification (S09OperatorIdentity), scoped S09 MQTT command/state handling, the 403 legacy-route guard for safety actuators, and the TANK-01 controls UI. In US-03 I implemented the transactions and balance endpoints plus operator-only movement registration. In US-04 I added the discrepancy alerts API and transaction lookup panel. In US-05 I enforced audit-before-publish command tracking in PostgreSQL, correlated actuator reports and Gateway rejections by command_id, and built the three-line Command panel. In US-06 and F-01 I surfaced rejection reasons and duplicate delivery counts in the event lookup view, and in F-04 I added the safe HTTP 503 outage handling and contract test.",
       "evidence_refs": [
-        "fixtures/baseline-temperature.json"
+        "backend-api/app/application.py",
+        "backend-api/app/demo_identity.py",
+        "backend-api/app/data/actuator_mqtt.py",
+        "backend-api/app/data/telemetry_repository.py",
+        "backend-api/app/entities/actuator.py",
+        "backend-api/app/entities/actuator_transport_port.py",
+        "backend-api/app/entities/telemetry_repository_port.py",
+        "backend-api/app/routes/actuator_routes.py",
+        "backend-api/app/routes/telemetry_routes.py",
+        "backend-api/app/services/actuator_service.py",
+        "backend-api/app/services/telemetry_service.py",
+        "frontend-web/assets/styles/main.css",
+        "frontend-web/index.html",
+        "frontend-web/scripts/actuators.js",
+        "frontend-web/scripts/http.js",
+        "frontend-web/scripts/telemetry.js",
+        "tests/test_actuator_api.py"
       ]
     },
     {
       "topic": "AI verification",
-      "reflection": "Illustrative review of AI-01",
+      "reflection": "Claude drafted the code diffs for my Backend API, Frontend, and unit test steps (AI-01 through AI-08). I reviewed each diff against the shared S09 contracts before committing from my own GitHub account. Specifically, I verified that operator tokens remain in memory only and are never logged or stored, that safety commands are blocked with 401/503/403 as appropriate, that command audit rows are written before MQTT publishing so outages fail safely, and that F-04 HTTP 503 responses never leak database hostnames, SQL text, or credentials. I also ran the backend service/MQTT tests and checked the 390 px phone layout for sideways scrolling, confirming that UI values matched SQL rows.",
       "evidence_refs": [
-        "fixtures/baseline-temperature.json"
+        "backend-api/app/demo_identity.py",
+        "backend-api/app/services/actuator_service.py",
+        "backend-api/app/services/telemetry_service.py",
+        "frontend-web/scripts/http.js",
+        "frontend-web/scripts/telemetry.js",
+        "tests/test_actuator_api.py"
       ]
     }
   ],
   "ai_entry_ids": [
-    "AI-01"
+    "AI-01",
+    "AI-02",
+    "AI-03",
+    "AI-04",
+    "AI-05",
+    "AI-06",
+    "AI-07",
+    "AI-08"
   ],
   "integrity_confirmation": true
 }

@@ -3,7 +3,7 @@
   "requirements": [
     {
       "id": "US-01",
-      "implementation": "TANK-01 publishes tank_level, oil_temperature, flow_rate and pressure every 10 s; the fixture injector (python -m sensors.main inject S09-C20) publishes S09-X20 with event_id s09-trace-01 through the same path. Ingestion writes one raw row and one SQL row; s09_process gives inlet_closed for tank_level >= 900 L. GET /api/v1/s09/events/{event_id} and the phone view (/?s09_event=s09-trace-01#oil, 390 px) show the same event ID, value, unit and status.",
+      "implementation": "The TANK-01 fixture event s09-trace-01 was found in the phone lookup as processed, with tank_level=900 L and status=inlet_closed. The SQL check showed one raw row and one processed row for the event. The dashboard also displayed the four tank readings: level 1000 L, oil temperature 42 deg C, flow 15 L/min and pressure 310 kPa. The SQL received_at value was 2026-12-23 05:36:17.95508+00 and the observer received the corresponding message at 05:36:17 UTC. This confirms the observed event passed through ingestion and was available through the lookup and dashboard.",
       "evidence_refs": [
         "README.md",
         "database/init.sql",
@@ -13,7 +13,7 @@
     },
     {
       "id": "US-02",
-      "implementation": "Four actuators map the fixture commands: close inlet -> INLET-01 closed, cool -> COOL-01 on, increase pump speed -> PUMP-01 high, close safety valve -> SAFETY-01 closed. The Environment applies the effects (level stops rising, temperature -2 deg C, flow 20 L/min, flow 0 L/min). Rule S09-G05 in s09_process covers the combined interlock (S09-X09) and its adjacent boundaries. Commands are accepted only through POST /api/v1/s09/commands with the operator token.",
+      "implementation": "The operator page accepted the four tested commands and the corresponding actuator states were observed: close inlet -> INLET-01 closed; cool -> COOL-01 on; increase pump speed -> PUMP-01 high; close safety valve -> SAFETY-01 closed. A request without the operator token was refused. The interlock checks showed the expected boundary behavior: the combined rule event closed the inlet and safety valves and flow was 0; at pressure 300 kPa and tank level 899 L the tested valves remained open; at pressure 310 kPa and 899 L the safety valve closed and flow was 0; and at pressure 300 kPa and tank level 900 L the inlet closed so the tank level could not increase. These are the observed command and interlock results from the test run.",
       "evidence_refs": [
         "README.md",
         "configurations/device_registry.py",
@@ -23,7 +23,7 @@
     },
     {
       "id": "US-03",
-      "implementation": "Receipts and dispatches (S09-X05, S09-X07) and the balance check (S09-X06) are processed by s09_process. A dispatch counts only with the operator role; a repeated transaction ID is recorded but not counted. s09_balance(run_id) computes the balance from stored movements and a synthetic 500 L opening stock. Operators can also register a movement through POST /api/v1/s09/transactions (raw row source api plus SQL row in one transaction).",
+      "implementation": "The transaction test started with a synthetic opening balance of 500 L. A 100 L receipt and a 50 L dispatch were recorded, and s09_balance(run_id) returned 550 L (500 + 100 - 50). The operator form produced the same 550 L balance. Boundary checks rejected a zero-volume receipt, allowed a 600 L dispatch to reduce the balance to 0 L, refused a dispatch submitted with the viewer role, and rejected a repeated receipt transaction ID without counting it again; the balance remained 550 L after the duplicate check. A request without the operator token was refused.",
       "evidence_refs": [
         "README.md",
         "database/init.sql",
@@ -32,7 +32,7 @@
     },
     {
       "id": "US-04",
-      "implementation": "Rule S09-G04 in s09_process compares registered and metered volume; a difference above the threshold gives 'TX-01 discrepancy alert: 10 L > 5 L', equal to the threshold gives 'within tolerance'. GET /api/v1/s09/alerts?transaction_id=TX-01 and the phone view's Find a transaction lookup show the alert with its source event ID.",
+      "implementation": "The TX-01 discrepancy check compared registered volume 100 L with metered volume 90 L at a 5 L threshold and displayed 'TX-01 discrepancy alert: 10 L > 5 L'. The boundary test at a 5 L difference was within tolerance, while a 5.1 L difference produced an alert. This confirms the tested rule alerts only when the discrepancy is greater than the configured threshold, not when it is equal to the threshold.",
       "evidence_refs": [
         "README.md",
         "database/init.sql",
@@ -41,7 +41,7 @@
     },
     {
       "id": "US-05",
-      "implementation": "Command acceptance and the device report are separate. The Backend writes an s09_command_audit row before publishing (no audit, no command), returns 202 with the command_id, and records the actuator's own state report (same command_id, report event ID) when it arrives. GET /api/v1/s09/commands/{command_id} shows acceptance, the report and the first process reading after the report.",
+      "implementation": "The command audit distinguishes command acceptance from a confirmed actuator report. A close-inlet command was accepted and reported as closed with a matching command ID; its audit outcome was observed and the state report arrived shortly after acceptance. A separate open-inlet command was accepted, but no matching report arrived within 10 seconds; the audit row had no reported_state or reported_at and the interface showed 'no matching report within 10 s'. A later separate recovery command to open the inlet received a matching open-state report, and subsequent telemetry showed the tank level at 925 L. Therefore an accepted command alone is not treated as proof that the actuator applied it; the matching state report is required for confirmation.",
       "evidence_refs": [
         "README.md",
         "backend-api/app/services/actuator_service.py",
@@ -50,7 +50,7 @@
     },
     {
       "id": "US-06",
-      "implementation": "Invalid readings (S09-X21) are rejected before any raw row is written; ingestion logs the reason and stores it in s09_rejections without the payload. Malformed JSON sent with inject --raw is rejected at the Gateway (rejected_at_gateway log). The phone lookup for an event ID shows where it failed. Failure cases F-01 to F-04 are documented in evidence/debugging.yml.",
+      "implementation": "The malformed numeric event s09-bad-01 was rejected by ingestion validation because its value was not a finite number. It had no raw-event row and no processed SQL row; the rejection record contained the validation reason. The malformed raw JSON event s09-bad-02 was rejected at the Gateway (rejected_at_gateway) before reaching ingestion, so it produced no raw row, SQL row or ingestion rejection record. Recovery was checked by injecting S09-C20 and looking up s09-trace-01 again; it was present as processed with 900 L and inlet_closed status. The four separate failure scenarios F-01 to F-04 are documented in evidence/debugging.yml.",
       "evidence_refs": [
         "README.md",
         "ingestion/subscriber.py",
@@ -59,7 +59,7 @@
     },
     {
       "id": "US-07",
-      "implementation": "The same operator answers the fixed TX-01 task (S09-X30 baseline by hand, S09-X31 prototype through Find a transaction) with the same stopwatch procedure. The measured times and their difference are recorded in evidence/cost-benefit.yml.",
+      "implementation": "The additional timed comparison recorded on 2026-12-24 used the same TX-01 task and stopwatch procedure: manual baseline 43.8 s and prototype lookup 14.8 s. Prototype minus baseline was -29.0 s, meaning the prototype was faster in this recorded trial. Phone's earlier trial (manual 8.5 s, prototype 12.8 s) is retained and credited separately in evidence/cost-benefit.yml; it is not replaced or represented as the same measurement. The two trials differ, so these observations do not establish a consistent time saving across operators or repeated trials.",
       "evidence_refs": [
         "README.md",
         "evidence/cost-benefit.yml"
@@ -73,5 +73,5 @@
     "compose.external.yaml"
   ],
   "responsible_data_handling": "Collection: only synthetic TANK-01 values and synthetic TX- transaction IDs; no customer, company, financial or personal data in payloads, logs or SQL. Access: reads use the local API; commands and movement registration need the operator token, which lives only in a git-ignored .env file, is compared as a SHA-256 digest and is never logged, stored or sent over MQTT. The command audit records role, command and command_id, not the token. Rejections store the reason only, never the rejected payload. Retention: data stays in the postgres_data Docker volume of the local stack. Deletion: s09_reset_run(run_id) removes one synthetic run (raw and SQL rows, rejections, command audit); docker compose down --volumes removes everything. PDPA: no personal data is processed, so no data-subject request applies to S09 records; a real deployment would need a lawful basis, a named controller, per-person operator accounts and a retention period.",
-  "limitations": "test.mosquitto.org is public and anonymous: anyone who knows the run ID can publish; the Backend checks the operator token but the Gateway can only check the command's shape and role field. There is one shared operator token and no per-person identity. Pressure is constant at 310 kPa and effects are fixed simulated steps. A SQL write failure is not retried automatically; the documented replay command must be run. The phone view was checked in a desktop browser at 390 px, not on every phone."
+  "limitations": "test.mosquitto.org is public and anonymous: anyone who knows the run ID can publish; the Backend checks the operator token but the Gateway can only check the command's shape and role field. There is one shared operator token and no per-person identity. Pressure is constant at 310 kPa and effects are fixed simulated steps. A SQL write failure leaves the accepted raw event without a processed row and was not automatically replayed in the observed test. The phone view was checked in a desktop browser at 390 px, not on every phone. US-07 has two different observed timing results, so a general performance improvement cannot be concluded from these trials alone."
 }
