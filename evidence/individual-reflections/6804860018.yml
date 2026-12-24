@@ -36,7 +36,6 @@
       "reflection": "The repeated failure checks helped me distinguish different failure stages. F-01 delivered the same event ID twice and produced one raw row with duplicate_count=1 and one processed row. F-02 retained the failed event in raw storage without a processed row after the injected SQL write failure; a fresh event processed after the fault was removed, but I did not claim that the original event was replayed. F-03 rejected a tank level of -1 L before raw storage and accepted the separate 1000 L upper-bound event. F-04 returned a sanitized HTTP 503 while PostgreSQL was stopped, then returned HTTP 200 for the same stored event after recovery. I learned to distinguish a rejected event, a raw-only event, a duplicate delivery and a temporary read outage instead of describing all of them simply as failed telemetry.",
       "evidence_refs": [
         "evidence/debugging.yml",
-        "evidence/rehearsal/phone-debugging-6704864004.yml",
         "ingestion/database.py",
         "ingestion/worker.py",
         "ingestion/event_transformer.py",
@@ -55,7 +54,7 @@
     },
     {
       "topic": "AI assistance, independent verification and learning",
-      "reflection": "I used ChatGPT to organise the test evidence, explain repository and validator requirements, help draft the structured YAML summaries and calculate the US-07 timing differences. I treated the responses as drafting and troubleshooting assistance, not as proof that a test passed. I checked the wording against the uploaded screenshots, raw MQTT lines, SQL outputs, repository schemas and run guide, and I executed the Git and validation commands myself. I also corrected the evidence approach after discovering that the unchanged validator permits only one record per failure ID; Phone's earlier rehearsal remains in its separate rehearsal file. My AI-use entries AI-01 to AI-03 describe the material assistance recorded for this evidence-preparation session.",
+      "reflection": "I used ChatGPT to organise the test evidence, explain repository and validator requirements, help draft the structured YAML summaries and calculate the US-07 timing differences. I treated the responses as drafting and troubleshooting assistance, not as proof that a test passed. I checked the wording against the uploaded screenshots, raw MQTT lines, SQL outputs, repository schemas and run guide, and I executed the Git and validation commands myself. I also corrected the evidence approach after discovering that the unchanged validator permits only one record per failure ID; Phone's earlier rehearsal results are preserved as separately attributed context in evidence/debugging.yml. My AI-use entries AI-01 to AI-03 describe the material assistance recorded for this evidence-preparation session.",
       "evidence_refs": [
         "evidence/ai-use/6804860018.yml",
         "evidence/group-answer.yml",
