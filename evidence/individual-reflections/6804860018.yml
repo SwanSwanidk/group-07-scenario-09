@@ -1,23 +1,86 @@
 {
-  "student_id": "00000001",
+  "student_id": "6804860018",
   "reflections": [
     {
-      "topic": "Contribution",
-      "reflection": "Illustrative fixture contribution",
+      "topic": "Assigned role and implementation contributions",
+      "reflection": "My assigned workstream was W1: sensors, actuators, device simulation and Gateway integration, including the Environment service's HTTP device interaction. My assigned responsibilities included leading US-02, the device side of US-05, the US-01 sensor producer and F-01. My GitHub history records specific implementation contributions: commit 0c6627e (2026-12-16) added the TANK-01 sensor, Environment tank behavior, fixture injector and S09 Gateway relay across configurations, devices, environment, gateway and sensors; commit 7595b17 (2026-12-19) added the oil actuator mapping, Environment effects and Gateway command/state relay; commit 49e6e64 added the device-side US-05 command-to-report-to-Environment-effect test; commit cfcf5ce added malformed raw JSON injection and structured Gateway rejection logging; and commit 736f28a added simulator support for publishing the same event ID multiple times for F-01. These commit records support my implementation contribution. I do not claim sole authorship of the other members' backend, ingestion or database work.",
       "evidence_refs": [
-        "fixtures/baseline-temperature.json"
+        "configurations/constants.py",
+        "configurations/device_registry.py",
+        "configurations/room_layout.py",
+        "devices/sensor.py",
+        "environment/environment.py",
+        "gateway/gateway.py",
+        "sensors/main.py",
+        "actuators/main.py",
+        "tests/test_actuators.py",
+        "tests/test_broker_pipeline.py"
       ]
     },
     {
-      "topic": "AI verification",
-      "reflection": "Illustrative review of AI-01",
+      "topic": "End-to-end acceptance testing",
+      "reflection": "For the final evidence run, I personally checked US-01 through US-07 and F-01 through F-04, rather than relying only on the planned owner assignments. I compared MQTT observations, raw and processed SQL results, API/browser behavior and actuator reports where each scenario required them. Examples include the US-03 balance result of 550 L after a 100 L receipt and 50 L dispatch from a 500 L opening balance; the US-04 TX-01 discrepancy of 10 L against a 5 L threshold, with the equal-threshold and 5.1 L boundary checks; and the US-05 case where an accepted open-inlet command had no matching report within 10 seconds, followed by a separate recovery command that received an open-state report. I repeated each of F-01 to F-04 twice and documented the observed results. The screenshots and S09-notes.txt are kept in my Downloads folder outside the Git repository, as required by the run guide.",
       "evidence_refs": [
-        "fixtures/baseline-temperature.json"
+        "evidence/group-answer.yml",
+        "evidence/debugging.yml",
+        "fixtures/scenario-cases.yml",
+        "README.md",
+        "database/init.sql",
+        "gateway/gateway.py",
+        "ingestion/worker.py",
+        "tests/test_actuators.py"
+      ]
+    },
+    {
+      "topic": "Reliability testing and diagnosis",
+      "reflection": "The repeated failure checks helped me distinguish different failure stages. F-01 delivered the same event ID twice and produced one raw row with duplicate_count=1 and one processed row. F-02 retained the failed event in raw storage without a processed row after the injected SQL write failure; a fresh event processed after the fault was removed, but I did not claim that the original event was replayed. F-03 rejected a tank level of -1 L before raw storage and accepted the separate 1000 L upper-bound event. F-04 returned a sanitized HTTP 503 while PostgreSQL was stopped, then returned HTTP 200 for the same stored event after recovery. I learned to distinguish a rejected event, a raw-only event, a duplicate delivery and a temporary read outage instead of describing all of them simply as failed telemetry.",
+      "evidence_refs": [
+        "evidence/debugging.yml",
+        "evidence/rehearsal/phone-debugging-6704864004.yml",
+        "ingestion/database.py",
+        "ingestion/worker.py",
+        "ingestion/event_transformer.py",
+        "backend-api/app/data/telemetry_repository.py",
+        "frontend-web/scripts/telemetry.js"
+      ]
+    },
+    {
+      "topic": "US-07 timing comparison and fair reporting",
+      "reflection": "I recorded an additional US-07 stopwatch trial on 2026-12-24: manual 43.8 seconds and prototype 14.8 seconds, giving prototype minus baseline of -29.0 seconds. Phone's earlier observation of 8.5 seconds manually and 12.8 seconds with the prototype is also retained and credited separately. The two trials have different results, so I do not claim that the prototype is consistently faster or that either single observation proves general time savings. I also left annual financial benefit and payback fields unsupported because actual development cost, operating cost, labour basis and task frequency were not established. The later operator role is recorded as Operator, but the available notes do not independently establish whether that person prepared the task.",
+      "evidence_refs": [
+        "evidence/cost-benefit.yml",
+        "evidence/group-answer.yml",
+        "template/cost-benefit.schema.yml"
+      ]
+    },
+    {
+      "topic": "AI assistance, independent verification and learning",
+      "reflection": "I used ChatGPT to organise the test evidence, explain repository and validator requirements, help draft the structured YAML summaries and calculate the US-07 timing differences. I treated the responses as drafting and troubleshooting assistance, not as proof that a test passed. I checked the wording against the uploaded screenshots, raw MQTT lines, SQL outputs, repository schemas and run guide, and I executed the Git and validation commands myself. I also corrected the evidence approach after discovering that the unchanged validator permits only one record per failure ID; Phone's earlier rehearsal remains in its separate rehearsal file. My AI-use entries AI-01 to AI-03 describe the material assistance recorded for this evidence-preparation session.",
+      "evidence_refs": [
+        "evidence/ai-use/6804860018.yml",
+        "evidence/group-answer.yml",
+        "evidence/cost-benefit.yml",
+        "evidence/debugging.yml",
+        "tools/validate.py",
+        "STUDENT-GUIDE.md",
+        "AI-EVIDENCE.md"
+      ]
+    },
+    {
+      "topic": "Limitations and future improvements",
+      "reflection": "The project demonstrates a simulated oil registration workflow, not a certified industrial safety system. The public MQTT broker and shared operator token limit identity and access assurance; the pressure and actuator effects are simulated; and the SQL write-failure test showed that a raw-only event is not automatically replayed. The timing comparison needs more controlled, comparable trials before making a general efficiency claim. I would improve the system with individual operator identities, stronger broker access controls, a documented and tested replay/reconciliation process, and more repeated timing trials under the same controlled conditions.",
+      "evidence_refs": [
+        "evidence/group-answer.yml",
+        "evidence/cost-benefit.yml",
+        "SCENARIO.md",
+        "README.md"
       ]
     }
   ],
   "ai_entry_ids": [
-    "AI-01"
+    "AI-01",
+    "AI-02",
+    "AI-03"
   ],
   "integrity_confirmation": true
 }
