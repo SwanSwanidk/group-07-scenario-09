@@ -5,67 +5,60 @@
       "topic": "Assigned role and implementation ownership",
       "reflection": "My primary workstream was W2: MQTT ingestion and raw storage. The Zay-named implementation snapshots show my scoped US-01 ingestion path, including run-scoped subscription, UTF-8 JSON parsing, envelope validation, queueing, raw-event persistence, and a call to the typed SQL processor. Zay-authored Git history confirms the direct US-01 implementation and later US-02, US-03, US-04, US-06, F-01 and F-02 workstreams. This is my ingestion-side contribution; I do not claim ownership of the teammate implementations for sensors, Gateway relay, PostgreSQL business rules, API, frontend or acceptance evidence.",
       "evidence_refs": [
-        "Group7-S09-Step-Files/02-US-01-Zay/ingestion/subscriber.py",
-        "Group7-S09-Step-Files/02-US-01-Zay/ingestion/worker.py",
-        "Group7-S09-Step-Files/02-US-01-Zay/ingestion/database.py",
-        "Group7-S09-Step-Files/02-US-01-Zay/ingestion/event_transformer.py"
+        "ingestion/subscriber.py",
+        "ingestion/worker.py",
+        "ingestion/database.py",
+        "ingestion/event_transformer.py"
       ]
     },
     {
       "topic": "US-01 and raw-to-typed pipeline",
       "reflection": "In the US-01 snapshot, I added a run-scoped S09 subscription and a TANK-01 topic validator. Accepted envelopes are checked for event identity, run identity, device/topic agreement, timestamp format and sensor-field data before they enter the worker queue. The worker first inserts the original payload into s09_raw_events and then asks PostgreSQL to produce the typed row. This separation makes a processing failure visible as a raw-only event rather than silently discarding it.",
       "evidence_refs": [
-        "Group7-S09-Step-Files/02-US-01-Zay/ingestion/subscriber.py",
-        "Group7-S09-Step-Files/02-US-01-Zay/ingestion/event_transformer.py",
-        "Group7-S09-Step-Files/02-US-01-Zay/ingestion/database.py",
-        "Group7-S09-Step-Files/02-US-01-Zay/ingestion/worker.py",
-        "Group7-S09-Step-Files/02-US-01-Zay/tests/test_broker_pipeline.py"
+        "ingestion/subscriber.py",
+        "ingestion/event_transformer.py",
+        "ingestion/database.py",
+        "ingestion/worker.py",
+        "tests/test_broker_pipeline.py"
       ]
     },
     {
       "topic": "US-02 to US-04 validation",
       "reflection": "I extended the ingestion validator for the US-02 interlock envelope, US-03 receipt, dispatch and balance envelopes, and US-04 registered-versus-metered discrepancy envelopes. The implementation rejects malformed types, negative physical values, invalid transaction IDs and missing dispatch roles according to the S09 records, and the test snapshots demonstrate valid and invalid fixture cases. Shared SQL calculations and teammate-owned fixtures or API behavior are separate contributions.",
       "evidence_refs": [
-        "Group7-S09-Step-Files/07-US-02-Zay/ingestion/event_transformer.py",
-        "Group7-S09-Step-Files/07-US-02-Zay/tests/test_broker_pipeline.py",
-        "Group7-S09-Step-Files/11-US-03-Zay/ingestion/event_transformer.py",
-        "Group7-S09-Step-Files/11-US-03-Zay/tests/test_broker_pipeline.py",
-        "Group7-S09-Step-Files/15-US-04-Zay/ingestion/event_transformer.py",
-        "Group7-S09-Step-Files/15-US-04-Zay/tests/test_broker_pipeline.py"
+        "ingestion/event_transformer.py",
+        "tests/test_broker_pipeline.py"
       ]
     },
     {
       "topic": "US-06 safe rejection handling",
       "reflection": "For US-06, I changed ingestion rejection handling so a safe rejection reason is stored in s09_rejections and the rejected event is not written to raw or processed storage. The reason is limited in size, the payload is not retained in the rejection record, and the database and subscriber tests verify both the rejection reason and the absence of raw rows.",
       "evidence_refs": [
-        "Group7-S09-Step-Files/24-US-06-Zay/ingestion/database.py",
-        "Group7-S09-Step-Files/24-US-06-Zay/ingestion/subscriber.py",
-        "Group7-S09-Step-Files/24-US-06-Zay/tests/test_broker_pipeline.py"
+        "ingestion/database.py",
+        "ingestion/subscriber.py",
+        "tests/test_broker_pipeline.py"
       ]
     },
     {
       "topic": "F-01 duplicate delivery and F-02 write failure",
       "reflection": "For F-01, I implemented raw-row duplicate semantics: a repeated event ID increments duplicate_count and last_duplicate_at and the worker does not process a second SQL effect. For F-02, I preserved an accepted raw event when typed processing fails and did not implement an automatic retry. I also added an explicit replay command that processes one validated event ID only after writes are restored. The tests cover exactly one process attempt for F-01 and no automatic retry for F-02.",
       "evidence_refs": [
-        "Group7-S09-Step-Files/30-F-01-Zay/ingestion/database.py",
-        "Group7-S09-Step-Files/30-F-01-Zay/ingestion/worker.py",
-        "Group7-S09-Step-Files/30-F-01-Zay/tests/test_broker_pipeline.py",
-        "Group7-S09-Step-Files/34-F-02-Zay/ingestion/main.py",
-        "Group7-S09-Step-Files/34-F-02-Zay/ingestion/worker.py",
-        "Group7-S09-Step-Files/34-F-02-Zay/tests/test_broker_pipeline.py"
+        "ingestion/database.py",
+        "ingestion/worker.py",
+        "tests/test_broker_pipeline.py",
+        "ingestion/main.py"
       ]
     },
     {
       "topic": "Verification and learning",
       "reflection": "I inspected every file in all seven folders containing Zay, not only the implementation files. The snapshot test classes confirm the expected raw/SQL behavior, invalid-envelope rejection, US-02 through US-04 validation, US-06 rejection persistence and F-01/F-02 handling. My Git history also separates my implementation commits from Sai's sensor/Gateway work and Thein's typed SQL work. I learned that successful ingestion needs two clear outcomes: raw receipt must be durable, while typed processing must remain retryable and auditable without hiding failures or silently replaying events.",
       "evidence_refs": [
-        "Group7-S09-Step-Files/02-US-01-Zay",
-        "Group7-S09-Step-Files/07-US-02-Zay",
-        "Group7-S09-Step-Files/11-US-03-Zay",
-        "Group7-S09-Step-Files/15-US-04-Zay",
-        "Group7-S09-Step-Files/24-US-06-Zay",
-        "Group7-S09-Step-Files/30-F-01-Zay",
-        "Group7-S09-Step-Files/34-F-02-Zay"
+        "ingestion/subscriber.py",
+        "ingestion/worker.py",
+        "ingestion/database.py",
+        "ingestion/event_transformer.py",
+        "ingestion/main.py",
+        "tests/test_broker_pipeline.py"
       ]
     }
   ],

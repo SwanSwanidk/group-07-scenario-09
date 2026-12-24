@@ -16,13 +16,12 @@
       "verification_method": "Enumerated all seven Zay-named directories and read their ingestion and test files; checked Zay's commits in the project Git history and compared the snapshots with the workstream assignments.",
       "verification_result": "The files cover US-01 ingestion, US-02 through US-04 and US-06 validation, F-01 duplicate handling, and F-02 explicit replay. Zay's direct commits were identified in the project repository.",
       "evidence_refs": [
-        "Group7-S09-Step-Files/02-US-01-Zay",
-        "Group7-S09-Step-Files/07-US-02-Zay",
-        "Group7-S09-Step-Files/11-US-03-Zay",
-        "Group7-S09-Step-Files/15-US-04-Zay",
-        "Group7-S09-Step-Files/24-US-06-Zay",
-        "Group7-S09-Step-Files/30-F-01-Zay",
-        "Group7-S09-Step-Files/34-F-02-Zay"
+        "ingestion/subscriber.py",
+        "ingestion/worker.py",
+        "ingestion/database.py",
+        "ingestion/event_transformer.py",
+        "ingestion/main.py",
+        "tests/test_broker_pipeline.py"
       ],
       "limitations": "The session did not expose a specific underlying model name. The exact UTC time of the interaction is approximate to the recorded session timestamp. The implementation commits were verified from the available project Git history; no claim of sole ownership is made for shared or teammate-authored work."
     }
