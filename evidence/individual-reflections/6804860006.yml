@@ -12,7 +12,7 @@
     },
     {
       "topic": "AI verification and limitations",
-      "reflection": "I used Copilot for copy and Git instructions and ChatGPT to review my contributions and validation. Copilot initially omitted the F-03 test file; it was added later. The F-03 broker-pipeline test failed, and ChatGPT's reported focused checks do not prove that the full application or live PostgreSQL and MQTT operations work. Further integration testing is needed.",
+      "reflection": "I used Copilot for copy and Git instructions and ChatGPT to review my contributions. Copilot initially omitted the F-03 test file; it was added later. Copilot ran an earlier F-03 broker-pipeline test that failed. Swan performed the group testing, which I do not claim as my own. ChatGPT's reported focused checks were not independently reproduced in my record.",
       "evidence_refs": [
         "evidence/ai-use/6804860006.yml",
         "tests/test_broker_pipeline.py"

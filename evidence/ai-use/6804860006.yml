@@ -12,8 +12,8 @@
       "decision": "adapted",
       "reason": "I followed the commands for my branches, then corrected the omitted F-03 test file with Copilot's help.",
       "output_used": "Copy and Git commands for my assigned steps and the F-03 test file.",
-      "verification_method": "Check Git branch history and compare the copied files with their step packages; run the F-03 broker-pipeline test.",
-      "verification_result": "Copilot checked the branch files and later identified the omitted F-03 test file, which was committed and pushed. The broker-pipeline test failed on the F-03 branch.",
+      "verification_method": "Copilot checked Git branch history, compared the copied files with their step packages, and ran the F-03 broker-pipeline test.",
+      "verification_result": "Copilot identified the omitted F-03 test file, which was committed and pushed. Copilot's earlier broker-pipeline test failed on the F-03 branch. Swan performed the group testing.",
       "evidence_refs": [
         "database/init.sql",
         "ingestion/event_transformer.py",
@@ -32,7 +32,7 @@
       "decision": "adapted",
       "reason": "I used the review to identify areas requiring further testing, not as evidence that the whole application passed.",
       "output_used": "Review findings about contribution history, input validation and testing limitations.",
-      "verification_method": "Review the reported Git history and focused validation results, and note the full-test limitations.",
+      "verification_method": "Review ChatGPT's reported Git history, validation results and stated limitations.",
       "verification_result": "ChatGPT reported ten commits under my GitHub username and 20 successful selected validation cases. It reported that the full broker-pipeline test was blocked by a missing MQTT dependency in its inspection environment; live PostgreSQL operations were not verified.",
       "evidence_refs": [
         "database/init.sql",
