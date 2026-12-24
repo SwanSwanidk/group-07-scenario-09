@@ -144,23 +144,24 @@
       ]
     },
     {
-      "id": "AI-07",
-      "date_utc": "2026-12-13T00:00:00Z",
-      "task_ref": "F-01",
-      "tool": "Claude (AI assistant)",
-      "purpose": "Display recorded duplicate delivery counts in the event lookup view",
-      "prompt_excerpt": "Return duplicate_count and last_duplicate_at from s09_event and display them in oilEventView",
-      "response_excerpt": "Added the two columns to the SELECT query in telemetry_repository.py and a conditional Duplicates row in telemetry.js",
-      "decision": "accepted",
-      "reason": "Directly surfaced F-01 duplicate tracking without altering other lookup fields",
-      "output_used": "Updated s09_event query and frontend Duplicates row",
-      "verification_method": "Inspected event lookup for s09-failure-01 after duplicate injection",
-      "verification_result": "Displayed the repeated delivery count and last duplicate timestamp",
-      "evidence_refs": [
-        "backend-api/app/data/telemetry_repository.py",
-        "frontend-web/scripts/telemetry.js"
-      ]
-    },
+  "id": "AI-07",
+  "date_utc": "2026-12-13T00:00:00Z",
+  "task_ref": "F-01",
+  "tool": "Claude (AI assistant)",
+  "purpose": "Display recorded duplicate delivery counts in the event lookup view",
+  "prompt_excerpt": "Return duplicate_count and last_duplicate_at from s09_event and display them in oilEventView",
+  "response_excerpt": "Added the two columns to the SELECT query in telemetry_repository.py and a conditional Duplicates row in telemetry.js",
+  "decision": "adapted",
+  "reason": "Integrated duplicate_count and last_duplicate_at into the existing s09_event lookup and oilEventView table without altering other lookup fields",
+  "output_used": "Updated s09_event query and frontend Duplicates row",
+  "verification_method": "Inspected event lookup for s09-failure-01 after duplicate injection",
+  "verification_result": "Displayed the repeated delivery count and last duplicate timestamp",
+  "evidence_refs": [
+    "backend-api/app/data/telemetry_repository.py",
+    "frontend-web/scripts/telemetry.js"
+  ]
+},
+
     {
       "id": "AI-08",
       "date_utc": "2026-12-13T00:00:00Z",
