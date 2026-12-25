@@ -23,7 +23,7 @@ from validate import GENERATED, load, require, validate, validate_group, validat
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_TIMEOUT = 600
 SOURCE_SUFFIXES = {".css", ".conf", ".html", ".js", ".json", ".md", ".mjs", ".py",
-                   ".sh", ".sql", ".toml", ".txt", ".yaml", ".yml"}
+                   ".png", ".sh", ".sql", ".toml", ".txt", ".yaml", ".yml"}
 SOURCE_NAMES = {"Dockerfile", ".dockerignore", ".gitignore", ".gitattributes"}
 PRIVATE = {"internals", "staff", "approval", "submission-resources", "evidence-private",
            "peer-review", "secrets", "private", "node_modules", "vendor", "dist", "build"}

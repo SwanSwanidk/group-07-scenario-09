@@ -1,0 +1,17 @@
+US-02 RAW MQTT EVIDENCE
+
+1. CLOSE INLET — INLET-01
+2026-12-23T14:51:21+0000 128-354/s09/local/command/TANK-01 {"event_id": "19f211dc-baac-4420-a1a7-a4a1f3ebaffb", "command_id": "19f211dc-baac-4420-a1a7-a4a1f3ebaffb", "run_id": "local", "device_id": "TANK-01", "command": "close inlet", "role": "operator", "issued_at": "2026-12-23T14:51:21Z"}
+2026-12-23T14:51:21+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "4751da0c-ab26-40f0-8bdc-3da5be8e5c34", "run_id": "local", "device_id": "TANK-01", "actuator_id": "INLET-01", "state": "closed", "effect": "tank level cannot increase", "command_id": "19f211dc-baac-4420-a1a7-a4a1f3ebaffb", "timestamp": "2026-12-23T14:51:21Z", "value": true, "report_id": "4751da0c-ab26-40f0-8bdc-3da5be8e5c34", "session_id": "7a1289f7-8da9-4874-a84e-4273fd25ea97", "sequence": 3800, "environment_sync": "synced"}
+
+2. TURN COOLING ON — COOL-01
+2026-12-23T14:52:35+0000 128-354/s09/local/command/TANK-01 {"event_id": "f18c5d6e-e5ee-4021-8bf8-af6c93a1f9a7", "command_id": "f18c5d6e-e5ee-4021-8bf8-af6c93a1f9a7", "run_id": "local", "device_id": "TANK-01", "command": "cool", "role": "operator", "issued_at": "2026-12-23T14:52:35Z"}
+2026-12-23T14:52:35+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "d50a5ead-ade2-40b2-96b9-9d9de5ad20ab", "run_id": "local", "device_id": "TANK-01", "actuator_id": "COOL-01", "state": "on", "effect": "oil temperature falls by 2 deg C", "command_id": "f18c5d6e-e5ee-4021-8bf8-af6c93a1f9a7", "timestamp": "2026-12-23T14:52:35Z", "value": true, "report_id": "d50a5ead-ade2-40b2-96b9-9d9de5ad20ab", "session_id": "ef0827e3-2b33-42dd-94e4-78c9786e5e9e", "sequence": 3816, "environment_sync": "synced"}
+
+3. INCREASE PUMP SPEED — PUMP-01
+2026-12-23T14:52:43+0000 128-354/s09/local/command/TANK-01 {"event_id": "a4645fcd-8ffe-464c-a376-60aa0d780a19", "command_id": "a4645fcd-8ffe-464c-a376-60aa0d780a19", "run_id": "local", "device_id": "TANK-01", "command": "increase pump speed", "role": "operator", "issued_at": "2026-12-23T14:52:43Z"}
+2026-12-23T14:52:44+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "42c037a8-00df-42eb-891c-761f1b47ff5d", "run_id": "local", "device_id": "TANK-01", "actuator_id": "PUMP-01", "state": "high", "effect": "flow rises to 20 L/min", "command_id": "a4645fcd-8ffe-464c-a376-60aa0d780a19", "timestamp": "2026-12-23T14:52:44Z", "value": true, "report_id": "42c037a8-00df-42eb-891c-761f1b47ff5d", "session_id": "abb9e811-c3c8-48e0-aac9-905f3082af3c", "sequence": 3815, "environment_sync": "synced"}
+
+4. CLOSE SAFETY VALVE — SAFETY-01
+2026-12-23T14:52:52+0000 128-354/s09/local/command/TANK-01 {"event_id": "982e96be-deee-4878-9a3c-54db2998117b", "command_id": "982e96be-deee-4878-9a3c-54db2998117b", "run_id": "local", "device_id": "TANK-01", "command": "close safety valve", "role": "operator", "issued_at": "2026-12-23T14:52:52Z"}
+2026-12-23T14:52:53+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "3fff5b4c-fc34-4fd5-a22f-6951ba8e4661", "run_id": "local", "device_id": "TANK-01", "actuator_id": "SAFETY-01", "state": "closed", "effect": "transfer flow becomes 0 L/min", "command_id": "982e96be-deee-4878-9a3c-54db2998117b", "timestamp": "2026-12-23T14:52:53Z", "value": true, "report_id": "3fff5b4c-fc34-4fd5-a22f-6951ba8e4661", "session_id": "744599f7-bf02-4f66-bdbb-b0445453b9a2", "sequence": 3819, "environment_sync": "synced"}

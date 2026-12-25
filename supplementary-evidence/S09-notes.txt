@@ -1,0 +1,380 @@
+GROUP 7 - SCENARIO 09
+SUPPLEMENTARY TEST EVIDENCE NOTES
+Run ID: local
+Purpose: Consolidated working record of observed test results, raw MQTT lines, SQL observations, timing measurements, and the supporting screenshot inventory.
+Prepared from: the supplied screenshot ZIP, the supplied "for IOT.pdf", the US-02 raw MQTT text, and the screenshot files organized for this submission.
+
+SUPPLEMENTARY SUBMISSION PURPOSE
+This file is being included in the repository under supplementary-evidence/ together with the supporting screenshots. The original Scenario 09 run guide asked that screenshots and working notes be kept outside the repository; this submission copy is intentionally being added as supplementary material so that the reviewer can inspect the original supporting observations alongside the structured evidence.
+
+This supplementary material does not replace or amend the project's canonical structured evidence. The main evidence records remain:
+- evidence/debugging.yml (F-01 through F-04)
+- evidence/cost-benefit.yml (US-07 timing comparison)
+- evidence/group-answer.yml (US-01 through US-07 implementation and limitations summary)
+
+The screenshots and this note are supporting detail. They do not introduce an architecture, component-flow, or working implementation change.
+
+EXPECTED SUPPLEMENTARY FOLDER LAYOUT
+- supplementary-evidence/S09-notes.txt (this file)
+- supplementary-evidence/00-devices-top.png and 00-devices-bottom.png (initial registration screenshots)
+- supplementary-evidence/screenshots/US-01/ through US-07/ (user-story screenshots)
+- supplementary-evidence/screenshots/F-01/ through F-04/ (failure-test screenshots)
+- supplementary-evidence/screenshots/US-02/US-02_raw_MQTT_lines.txt (raw MQTT command/state text)
+
+SAFETY CHECK BEFORE COMMITTING
+Do not include operator tokens, passwords, credentials, .env files, or other secrets. Review every screenshot before committing to ensure the operator token is empty or out of frame and that no terminal or editor displays .env contents. This text note contains observed event IDs and test outputs; it does not intentionally record credentials or tokens.
+
+SOURCE FILE CLARIFICATION
+The earlier source-comparison notes record that the separately supplied file named "for IOT.pdf" was byte-identical to the F 02.pdf inside the screenshot ZIP. It contains F-02 Terminal A evidence only; it is not the complete MQTT/SQL record for every story. The original screenshot ZIP contains the remaining source PDFs in "evidence screenshoot/just backup pdf/" and the US-02 raw MQTT text in "evidence screenshoot/User 02/US-02_raw_MQTT_lines.txt". The original ZIP and source PDFs should be retained as backups; this supplementary folder contains the selected screenshots and text record, not the whole source-PDF archive.
+
+============================================================
+SCREENSHOT AND RAW-TEXT INVENTORY
+============================================================
+The following inventory was checked against the supplied `find supplementary-evidence -type f` listing. Paths are relative to supplementary-evidence/.
+
+Initial registration:
+- 00-devices-top.png
+- 00-devices-bottom.png
+
+US-01:
+- screenshots/US-01/US-01-cards-top.png
+- screenshots/US-01/US-01-cards-bottom.png
+- screenshots/US-01/US-01-lookup.png
+- screenshots/US-01/US-01-sql.png
+
+US-02:
+- screenshots/US-02/US-02-no-token.png
+- screenshots/US-02/US-02-INLET.png
+- screenshots/US-02/US-02-COOL.png
+- screenshots/US-02/US-02-PUMP.png
+- screenshots/US-02/US-02-SAFETY.png
+- screenshots/US-02/US-02-interlock.png
+- screenshots/US-02/US-02-interlock-b1.png
+- screenshots/US-02/US-02-interlock-b2.png
+- screenshots/US-02/US-02-interlock-b3.png
+- screenshots/US-02/US-02-event-01.png
+- screenshots/US-02/US-02-event-02.png
+- screenshots/US-02/US-02-event-03.png
+- screenshots/US-02/US-02-event-04.png
+- screenshots/US-02/US-02_raw_MQTT_lines.txt
+
+US-03:
+- screenshots/US-03/US-03-fixtures.png
+- screenshots/US-03/US-03-boundaries.png
+- screenshots/US-03/US-03-form.png
+- screenshots/US-03/US-03-zero-volume-rejected.png
+- screenshots/US-03/US-03-over-dispatch-balance.png
+- screenshots/US-03/US-03-viewer-unauthorised.png
+- screenshots/US-03/US-03-duplicate-receipt.png
+- screenshots/US-03/US-03-form-receipt.png
+- screenshots/US-03/US-03-form-duplicate.png
+- screenshots/US-03/US-03-form-no-token.png
+
+US-04:
+- screenshots/US-04/US-04-alert.png
+- screenshots/US-04/US-04-boundaries.png
+- screenshots/US-04/US-04-event-08.png
+- screenshots/US-04/US-04-event-b1.png
+- screenshots/US-04/US-04-event-b2.png
+
+US-05:
+- screenshots/US-05/US-05-open-inlet.png
+- screenshots/US-05/US-05-panel.png
+- screenshots/US-05/US-05-audit.png
+- screenshots/US-05/US-05-not-confirmed.png
+- screenshots/US-05/US-05-audit-unconfirmed.png
+- screenshots/US-05/US-05-recovery.png
+
+US-06:
+- screenshots/US-06/US-06-ingestion-reject.png
+- screenshots/US-06/US-06-gateway-reject-lookup.png
+- screenshots/US-06/US-06-gateway-reject.png
+- screenshots/US-06/US-06-recovered.png
+
+US-07:
+- screenshots/US-07/US-07-manual-time.png
+- screenshots/US-07/US-07-prototype-time.png
+- screenshots/US-07/US-07-prototype.png
+
+F-01:
+- screenshots/F-01/F-01-lookup-first-run.png
+- screenshots/F-01/F-01-lookup.png
+
+F-02:
+- screenshots/F-02/F-02-failed.png
+- screenshots/F-02/F-02-fresh.png
+
+F-03:
+- screenshots/F-03/F-03-rejected.png
+- screenshots/F-03/F-03-edge.png
+
+F-04:
+- screenshots/F-04/F-04-before-outage.png
+- screenshots/F-04/F-04-503.png
+- screenshots/F-04/F-04-recovered.png
+
+US-05-recovery.png is present at supplementary-evidence/screenshots/US-05/US-05-recovery.png and is included in the supplementary evidence files.
+
+============================================================
+US-01 - READ CURRENT TANK CONDITIONS (S09-C20)
+============================================================
+Run ID: local
+Fixed trace event: s09-trace-01
+Reset/injection evidence time: 2026-12-23 05:36:18 UTC
+Observer line timestamp: 2026-12-23T05:36:17+0000
+
+Complete raw MQTT observer line (one full line):
+2026-12-23T05:36:17+0000 128-354/s09/local/telemetry/TANK-01 {"event_id": "s09-trace-01", "run_id": "local", "device_id": "TANK-01", "timestamp": "2026-11-25T12:01:00Z", "value": 900, "unit": "L", "sensor_field": "tank_level"}
+
+Terminal A queries (shown in US-01-sql.png):
+sql "SELECT event_id, device_id, received_at FROM s09_raw_events WHERE event_id = 's09-trace-01';"
+sql "SELECT source_event_id, sensor_field, numeric_value, unit, status FROM s09_processed_events WHERE source_event_id = 's09-trace-01';"
+
+Observed SQL results:
+Raw row: event_id=s09-trace-01; device_id=TANK-01; received_at=2026-12-23 05:36:17.95508+00; exactly 1 row.
+Processed row: source_event_id=s09-trace-01; sensor_field=tank_level; numeric_value=900; unit=L; status=inlet_closed; exactly 1 row.
+Chrome lookup: raw row present; SQL row present; 900 L; inlet_closed.
+Live tank overview screenshots show the four current metrics: tank level (L), oil temperature (deg C), flow rate (L/min), and pressure (kPa), with values/status/event IDs.
+
+============================================================
+US-02 - MANAGE TANK AND TRANSFER (S09-C01 TO C04, C09)
+============================================================
+Initial fixture events:
+- s09-event-01 (S09-C01)
+- s09-event-02 (S09-C02)
+- s09-event-03 (S09-C03)
+- s09-event-04 (S09-C04)
+Observed statuses in Chrome: inlet_closed; cooling_on; pump_high; safety_closed.
+
+Interlock events:
+- s09-rule-09: pressure=310 kPa and tank_level=900 L; inlet and safety valves closed; flow=0 L/min.
+- s09-rule-09-b1: pressure=300 kPa and tank_level=899 L; no interlock; valves open.
+- s09-rule-09-b2: pressure=310 kPa and tank_level=899 L; safety valve closed; flow=0 L/min.
+- s09-rule-09-b3: pressure=300 kPa and tank_level=900 L; inlet valve closed; tank level cannot increase.
+
+Operator command outcomes:
+- close inlet -> INLET-01 closed; tank level cannot increase.
+- cool -> COOL-01 on; temperature response reduces by 2 deg C.
+- increase pump speed -> PUMP-01 high; flow rises to 20 L/min.
+- close safety valve -> SAFETY-01 closed; flow becomes 0 L/min.
+- No-token attempt was refused with operator authorization required; no command was sent.
+
+Complete raw MQTT command/state pairs (copied from US-02_raw_MQTT_lines.txt):
+
+CLOSE INLET - INLET-01
+2026-12-23T14:51:21+0000 128-354/s09/local/command/TANK-01 {"event_id": "19f211dc-baac-4420-a1a7-a4a1f3ebaffb", "command_id": "19f211dc-baac-4420-a1a7-a4a1f3ebaffb", "run_id": "local", "device_id": "TANK-01", "command": "close inlet", "role": "operator", "issued_at": "2026-12-23T14:51:21Z"}
+2026-12-23T14:51:21+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "4751da0c-ab26-40f0-8bdc-3da5be8e5c34", "run_id": "local", "device_id": "TANK-01", "actuator_id": "INLET-01", "state": "closed", "effect": "tank level cannot increase", "command_id": "19f211dc-baac-4420-a1a7-a4a1f3ebaffb", "timestamp": "2026-12-23T14:51:21Z", "value": true, "report_id": "4751da0c-ab26-40f0-8bdc-3da5be8e5c34", "session_id": "7a1289f7-8da9-4874-a84e-4273fd25ea97", "sequence": 3800, "environment_sync": "synced"}
+
+TURN COOLING ON - COOL-01
+2026-12-23T14:52:35+0000 128-354/s09/local/command/TANK-01 {"event_id": "f18c5d6e-e5ee-4021-8bf8-af6c93a1f9a7", "command_id": "f18c5d6e-e5ee-4021-8bf8-af6c93a1f9a7", "run_id": "local", "device_id": "TANK-01", "command": "cool", "role": "operator", "issued_at": "2026-12-23T14:52:35Z"}
+2026-12-23T14:52:35+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "d50a5ead-ade2-40b2-96b9-9d9de5ad20ab", "run_id": "local", "device_id": "TANK-01", "actuator_id": "COOL-01", "state": "on", "effect": "oil temperature falls by 2 deg C", "command_id": "f18c5d6e-e5ee-4021-8bf8-af6c93a1f9a7", "timestamp": "2026-12-23T14:52:35Z", "value": true, "report_id": "d50a5ead-ade2-40b2-96b9-9d9de5ad20ab", "session_id": "ef0827e3-2b33-42dd-94e4-78c9786e5e9e", "sequence": 3816, "environment_sync": "synced"}
+
+INCREASE PUMP SPEED - PUMP-01
+2026-12-23T14:52:43+0000 128-354/s09/local/command/TANK-01 {"event_id": "a4645fcd-8ffe-464c-a376-60aa0d780a19", "command_id": "a4645fcd-8ffe-464c-a376-60aa0d780a19", "run_id": "local", "device_id": "TANK-01", "command": "increase pump speed", "role": "operator", "issued_at": "2026-12-23T14:52:43Z"}
+2026-12-23T14:52:44+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "42c037a8-00df-42eb-891c-761f1b47ff5d", "run_id": "local", "device_id": "TANK-01", "actuator_id": "PUMP-01", "state": "high", "effect": "flow rises to 20 L/min", "command_id": "a4645fcd-8ffe-464c-a376-60aa0d780a19", "timestamp": "2026-12-23T14:52:44Z", "value": true, "report_id": "42c037a8-00df-42eb-891c-761f1b47ff5d", "session_id": "abb9e811-c3c8-48e0-aac9-905f3082af3c", "sequence": 3815, "environment_sync": "synced"}
+
+CLOSE SAFETY VALVE - SAFETY-01
+2026-12-23T14:52:52+0000 128-354/s09/local/command/TANK-01 {"event_id": "982e96be-deee-4878-9a3c-54db2998117b", "command_id": "982e96be-deee-4878-9a3c-54db2998117b", "run_id": "local", "device_id": "TANK-01", "command": "close safety valve", "role": "operator", "issued_at": "2026-12-23T14:52:52Z"}
+2026-12-23T14:52:53+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "3fff5b4c-fc34-4fd5-a22f-6951ba8e4661", "run_id": "local", "device_id": "TANK-01", "actuator_id": "SAFETY-01", "state": "closed", "effect": "transfer flow becomes 0 L/min", "command_id": "982e96be-deee-4878-9a3c-54db2998117b", "timestamp": "2026-12-23T14:52:53Z", "value": true, "report_id": "3fff5b4c-fc34-4fd5-a22f-6951ba8e4661", "session_id": "744599f7-bf02-4f66-bdbb-b0445453b9a2", "sequence": 3819, "environment_sync": "synced"}
+
+============================================================
+US-03 - RECEIPTS, DISPATCHES AND BALANCE (S09-C05 TO C07)
+============================================================
+Base fixtures:
+- S09-C05: receipt TX-RECEIPT-01, 100 L.
+- S09-C06: authorised dispatch TX-DISPATCH-01, 50 L.
+- S09-C07: base transaction fixture.
+Terminal A balance command:
+sql "SELECT * FROM s09_balance('${IOT_RUN_ID:-local}');"
+Observed result: opening_l=500; receipts_l=100; dispatches_l=50; balance_l=550; status="balance 550 L = 500 + 100 - 50 L"; exactly 1 row.
+
+Boundary checks:
+- s09-rule-05-b1: volume_l=0; rejected because volume_l must be greater than 0.
+- s09-rule-06-b1: dispatch_l=600; resulting balance=0 L (500 + 100 - 600).
+- s09-rule-07-b1: role=viewer, transaction_id=TX-DISPATCH-02; rejected because viewer is not authorised.
+- s09-rule-05-b2: repeat receipt TX-RECEIPT-01; rejected because transaction ID already recorded.
+- Balance line after the tested boundaries remained 550 L.
+
+Operator form checks:
+- Receipt TX-RECEIPT-UI-01, 100 L: registered.
+- Dispatch TX-DISPATCH-UI-01, 50 L: registered; balance 550 L.
+- Re-registering TX-RECEIPT-UI-01 was rejected as duplicate.
+- Clearing the operator token caused the form action to be refused.
+
+============================================================
+US-04 - TRANSFER DISCREPANCY (S09-C08)
+============================================================
+Base transaction: TX-01 registered 100 L; metered 90 L; threshold 5 L.
+Observed alert: "TX-01 discrepancy alert: 10 L > 5 L" in alert list and lookup.
+Boundary checks:
+- s09-rule-08-b1: metered_volume_l=95; difference=5 L; within tolerance (5 L <= 5 L).
+- s09-rule-08-b2: metered_volume_l=94.9; difference=5.1 L; alert (5.1 L > 5 L).
+
+============================================================
+US-05 - REMOTE COMMAND CONFIRMATION (S09-C22)
+============================================================
+Confirmed close-inlet command:
+2026-12-24T00:22:33+0000 128-354/s09/local/command/TANK-01 {"event_id": "4b50ebe7-d5d4-463f-b301-1fc5e56e98aa", "command_id": "4b50ebe7-d5d4-463f-b301-1fc5e56e98aa", "run_id": "local", "device_id": "TANK-01", "command": "close inlet", "role": "operator", "issued_at": "2026-12-24T00:22:33Z"}
+2026-12-24T00:22:34+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "20929f1a-05c0-44ec-acff-899c8ee63f62", "run_id": "local", "device_id": "TANK-01", "actuator_id": "INLET-01", "state": "closed", "effect": "tank level cannot increase", "command_id": "4b50ebe7-d5d4-463f-b301-1fc5e56e98aa", "timestamp": "2026-12-24T00:22:34Z", "value": true, "report_id": "20929f1a-05c0-44ec-acff-899c8ee63f62", "session_id": "7a1289f7-8da9-4874-a84e-4273fd25ea97", "sequence": 10510, "environment_sync": "synced"}
+2026-12-24T00:22:36+0000 128-354/s09/local/telemetry/TANK-01 {"event_id": "cefdd0fe-0784-4932-b656-d05b0036a35b", "run_id": "local", "device_id": "TANK-01", "timestamp": "2026-12-24T00:22:36Z", "sensor_field": "tank_level", "value": 920.0, "unit": "L"}
+2026-12-24T00:22:46+0000 128-354/s09/local/telemetry/TANK-01 {"event_id": "b4f4ffa3-698a-4553-91ec-97638924bd3c", "run_id": "local", "device_id": "TANK-01", "timestamp": "2026-12-24T00:22:46Z", "sensor_field": "tank_level", "value": 920.0, "unit": "L"}
+
+Confirmed audit row:
+command_id=4b50ebe7-d5d4-463f-b301-1fc5e56e98aa; command=close inlet; outcome=observed; reported_state=closed; accepted_at=2026-12-24 00:22:33.574976+00; reported_at=2026-12-24 00:22:33.641199+00.
+
+Accepted but not confirmed:
+2026-12-24T00:24:53+0000 128-354/s09/local/command/TANK-01 {"event_id": "5d4b1dfb-1e78-47c3-b87e-e0de4c79f705", "command_id": "5d4b1dfb-1e78-47c3-b87e-e0de4c79f705", "run_id": "local", "device_id": "TANK-01", "command": "open inlet", "role": "operator", "issued_at": "2026-12-24T00:24:53Z"}
+No matching actuator-state message with command_id=5d4b1dfb-1e78-47c3-b87e-e0de4c79f705 was observed. Latest command reported "no matching report within 10 s".
+Audit row: outcome=accepted; reported_state empty; reported_at empty; accepted_at=2026-12-24 00:24:53.519815+00.
+
+Recovery command and report:
+2026-12-24T00:30:44+0000 128-354/s09/local/command/TANK-01 {"event_id": "2d175b17-58b0-428e-82c8-b2dfc0b4adb0", "command_id": "2d175b17-58b0-428e-82c8-b2dfc0b4adb0", "run_id": "local", "device_id": "TANK-01", "command": "open inlet", "role": "operator", "issued_at": "2026-12-24T00:30:44Z"}
+2026-12-24T00:30:44+0000 128-354/s09/local/state/TANK-01 {"type": "state", "event_id": "8176043f-4985-476e-aad1-8a9d75894cb5", "run_id": "local", "device_id": "TANK-01", "actuator_id": "INLET-01", "state": "open", "effect": "tank level rises while the inlet is open", "command_id": "2d175b17-58b0-428e-82c8-b2dfc0b4adb0", "timestamp": "2026-12-24T00:30:44Z", "value": false, "report_id": "8176043f-4985-476e-aad1-8a9d75894cb5", "session_id": "a993c4a9-cad5-40eb-ab09-278992c1ed5a", "sequence": 3, "environment_sync": "synced"}
+2026-12-24T00:30:52+0000 128-354/s09/local/telemetry/TANK-01 {"event_id": "92cbaa8d-9b64-416a-9327-d851ae097857", "run_id": "local", "device_id": "TANK-01", "timestamp": "2026-12-24T00:30:52Z", "sensor_field": "tank_level", "value": 925.0, "unit": "L"}
+
+============================================================
+US-06 - TRACE INVALID INPUT AND RECOVERY (S09-C21)
+============================================================
+Commands:
+reset
+inj S09-C21
+inj S09-C21 --raw --event-id s09-bad-02
+
+Event s09-bad-01:
+- Rejected at ingestion_validation.
+- Reason: value must be a finite number.
+- No raw row and no SQL row (the rejected payload is not stored).
+Ingestion log:
+ingestion-1 | {"s09": "rejected", "event_id": "s09-bad-01", "device_id": "TANK-01", "reason": "value must be a finite number"}
+Rejection SQL:
+SELECT event_id, stage, reason, rejected_at FROM s09_rejections ORDER BY rejected_at DESC LIMIT 3;
+Observed one row: s09-bad-01 | ingestion_validation | value must be a finite number | 2026-12-24 01:11:56.309212+00.
+
+Event s09-bad-02:
+- Chrome lookup: no rows / no rejection record; malformed payload did not reach ingestion.
+- Gateway log:
+gateway-1 | {"s09": "rejected_at_gateway", "device_id": "TANK-01", "reason": "payload is not valid UTF-8 JSON"}
+
+Recovery:
+inj S09-C20
+Chrome lookup for s09-trace-01: processed, 900 L, inlet_closed; raw and SQL present.
+
+============================================================
+US-07 - ROUTINE CHECK TIME COMPARISON (S09-C30)
+============================================================
+Second timing trial (screenshots dated 2026-12-24):
+- Manual baseline screenshot: 43.79 seconds (round to 43.8 seconds).
+- Prototype screenshot: 14.76 seconds (round to 14.8 seconds).
+- Difference (prototype minus baseline): 14.76 - 43.79 = -29.03 seconds (round to -29.0 seconds).
+- Prototype lookup result: TX-01 discrepancy alert: 10 L > 5 L.
+- Operator role: Operator.
+
+Original Phone trial, already present in evidence/cost-benefit.yml:
+- Manual baseline: 8.5 seconds.
+- Prototype: 12.8 seconds.
+- Difference: +4.3 seconds.
+Keep Phone's original trial and add the second trial under assumptions. Do not overwrite the original numbers. Cost projections remain null unless the team has reliable sourced inputs.
+
+============================================================
+F-01 - DUPLICATE MQTT DELIVERY (S09-C23)
+============================================================
+First run: 2026-12-24 08:49:42 UTC.
+Reset check: count(*) for s09-failure-01 = 0.
+Injection: inj S09-C23 --repeat 2; copies=2; event_id=s09-failure-01.
+Ingestion: two validated lines; one processed with status=inlet_closed; one duplicate with result="duplicate_count incremented; no second SQL row".
+Raw SQL: event_id=s09-failure-01; duplicate_count=1; last_duplicate_at=2026-12-24 08:49:42.70284+00.
+Processed SQL count: 1.
+Chrome: raw row present; 1 repeated delivery recorded and ignored; SQL row present.
+
+Second run: date command output 2026-12-24 08:53:46 UTC; injection logged at 08:53:47; copies=2; same event_id.
+Reset check: count(*) = 0.
+Ingestion again: one processed, one duplicate; accumulated docker logs display both runs.
+Raw SQL: duplicate_count=1; last_duplicate_at=2026-12-24 08:53:47.19473+00.
+Processed SQL count: 1.
+Chrome after rerun: same successful duplicate handling result.
+
+Complete raw MQTT lines - first run (two identical deliveries):
+2026-12-24T08:49:42+0000 128-354/s09/local/telemetry/TANK-01 {"event_id": "s09-failure-01", "run_id": "local", "device_id": "TANK-01", "timestamp": "2026-11-25T12:11:00Z", "failure": "duplicate delivery", "value": 900, "unit": "L", "sensor_field": "tank_level"}
+2026-12-24T08:49:42+0000 128-354/s09/local/telemetry/TANK-01 {"event_id": "s09-failure-01", "run_id": "local", "device_id": "TANK-01", "timestamp": "2026-11-25T12:11:00Z", "failure": "duplicate delivery", "value": 900, "unit": "L", "sensor_field": "tank_level"}
+
+Complete raw MQTT lines - second run (two identical deliveries):
+2026-12-24T08:53:47+0000 128-354/s09/local/telemetry/TANK-01 {"event_id": "s09-failure-01", "run_id": "local", "device_id": "TANK-01", "timestamp": "2026-11-25T12:11:00Z", "failure": "duplicate delivery", "value": 900, "unit": "L", "sensor_field": "tank_level"}
+2026-12-24T08:53:47+0000 128-354/s09/local/telemetry/TANK-01 {"event_id": "s09-failure-01", "run_id": "local", "device_id": "TANK-01", "timestamp": "2026-11-25T12:11:00Z", "failure": "duplicate delivery", "value": 900, "unit": "L", "sensor_field": "tank_level"}
+
+============================================================
+F-02 - SQL WRITE FAILURE (S09-C24)
+============================================================
+First run:
+- Reset, then INSERT INTO s09_write_faults (event_id) VALUES ('s09-failure-02'); -> INSERT 0 1.
+- Injection: inj S09-C24 at 2026-12-24 09:13:11 UTC.
+- Ingestion log: {"s09": "sql_write_failed", "event_id": "s09-failure-02", "error_type": "RaiseException", "result": "raw kept; SQL row missing; missed unless explicitly replayed"}.
+- Fault removal: DELETE FROM s09_write_faults; -> DELETE 1.
+- Fresh injection: inj S09-C24 --event-id s09-failure-02-fresh --set timestamp=2026-11-25T12:24:01Z at 09:13:42.
+- Join query result: s09-failure-02 raw row present, SQL status empty; s09-failure-02-fresh raw row present, status=inlet_closed.
+
+Second run:
+- Reset and fault inserted again.
+- Injection at 2026-12-24 09:15:27 UTC.
+- Same sql_write_failed result for s09-failure-02.
+- Fault removed; fresh event injected at 09:15:48.
+- Join query result repeated: failed event remains raw-only; fresh event processed with status=inlet_closed.
+- No explicit replay was performed.
+
+SQL join used:
+SELECT r.event_id, r.received_at, p.status FROM s09_raw_events r LEFT JOIN s09_processed_events p ON p.source_event_id = r.event_id WHERE r.event_id LIKE 's09-failure-02%';
+
+============================================================
+F-03 - INVALID NUMERIC FIELD (S09-C25)
+============================================================
+First run injection time: 2026-12-24 09:34:45 UTC.
+Commands:
+inj S09-C25 --set value=-1
+inj S09-C25 --event-id s09-failure-03-b3 --set value=1000
+Ingestion logs:
+{"s09": "rejected", "event_id": "s09-failure-03", "device_id": "TANK-01", "reason": "tank_level must be between 0 and 1000 L"}
+{"s09": "validated", "event_id": "s09-failure-03-b3", "kind": "reading"}
+{"s09": "processed", "event_id": "s09-failure-03-b3", "status": "inlet_closed"}
+Rejection query:
+SELECT event_id, stage, reason FROM s09_rejections WHERE event_id LIKE 's09-failure-03%';
+Observed: s09-failure-03 | ingestion_validation | tank_level must be between 0 and 1000 L (1 row).
+Raw query:
+SELECT count(*) FROM s09_raw_events WHERE event_id = 's09-failure-03';
+Observed count=0.
+Valid edge query:
+SELECT source_event_id, numeric_value, unit, status FROM s09_processed_events WHERE source_event_id = 's09-failure-03-b3';
+Observed: s09-failure-03-b3 | 1000 | L | inlet_closed (1 row).
+
+Second run injection time: 2026-12-24 09:36:08 UTC.
+The same rejection, raw count=0, and valid 1000 L processed row were observed again.
+
+============================================================
+F-04 - SQL READ OUTAGE (S09-C26)
+============================================================
+Stored event: s09-failure-04; run_id=local; value=900 L; status=inlet_closed.
+Initial read: 2026-12-24 09:55:56 UTC -> HTTP/1.1 200 OK.
+First outage:
+- PostgreSQL stopped: 2026-12-24 09:56:45 UTC.
+- API response: 2026-12-24 09:56:50 UTC -> HTTP/1.1 503 Service Unavailable.
+- Safe JSON body: {"error":{"code":"service_unavailable","message":"Telemetry data is temporarily unavailable."}}
+- Browser message: HTTP 503 - Telemetry data is temporarily unavailable; old values cleared.
+First recovery:
+- PostgreSQL started; docker compose up --wait showed all nine services healthy.
+- API response: 2026-12-24 09:57:26 UTC -> HTTP/1.1 200 OK; same event returned (900 L, inlet_closed).
+
+Second outage/rerun:
+- PostgreSQL stopped: 2026-12-24 09:58:08 UTC.
+- API response: 2026-12-24 09:58:13 UTC -> HTTP/1.1 503 Service Unavailable; same safe JSON body.
+- PostgreSQL started; docker compose up --wait showed all nine services healthy.
+- API response: 2026-12-24 09:58:56 UTC -> HTTP/1.1 200 OK; same event returned (900 L, inlet_closed).
+
+Curl endpoint:
+curl -i http://127.0.0.1:18000/api/v1/s09/events/s09-failure-04
+
+============================================================
+FINAL CONSISTENCY NOTES
+============================================================
+US-07 second-trial role: the timing section above records the role as "Operator". An earlier TODO incorrectly stated that the role was missing; that stale TODO has been removed. Before transferring the role into evidence/cost-benefit.yml, verify it against the US-07 prototype screenshot. Do not add the operator's name.
+
+Interpretation: the numerical timing comparison is based on the recorded screenshots: manual baseline 43.79 seconds, prototype 14.76 seconds, and prototype-minus-baseline difference -29.03 seconds. The earlier Phone trial (8.5 seconds manual, 12.8 seconds prototype, +4.3 seconds) is retained separately and must not be overwritten.
+
+Packaging note: this file and the inventory above describe the supplementary materials intended for inclusion in the submission ZIP. The project ZIP builder must include .txt files (already allowed) and .png files (by adding .png to SOURCE_SUFFIXES in tools/project.py). After packaging, inspect the extracted ZIP and confirm that this file, both root-level initial-registration screenshots, the US/F screenshot folders, and the existing canonical evidence files are all present.
